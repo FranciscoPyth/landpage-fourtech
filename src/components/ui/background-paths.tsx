@@ -5,7 +5,7 @@ import { Button } from "./button";
 import { SiGoogle, SiCloudflare, SiOdoo, SiAnthropic } from 'react-icons/si';
 import { FaAws } from 'react-icons/fa';
 
-export function FloatingPaths({ position }: { position: number }) {
+function FloatingPaths({ position }: { position: number }) {
     const paths = Array.from({ length: 36 }, (_, i) => ({
         id: i,
         d: `M-${380 - i * 5 * position} -${189 + i * 6}C-${
