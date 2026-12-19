@@ -1,10 +1,8 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faArrowUpRightFromSquare, faCheck, faLocationDot } from '@fortawesome/free-solid-svg-icons';
+import { faArrowUpRightFromSquare, faCheck, faLocationDot } from '@fortawesome/free-solid-svg-icons';
 import { useLanguage } from '../context/LanguageContext';
-import { translations } from '../translations';
-
-type Lang = 'es' | 'en';
+import { content, Lang } from '../content/comercios';
 
 interface Project {
   name: string;
@@ -149,113 +147,81 @@ const projects: Project[] = [
   },
 ];
 
-const ProjectCard: React.FC<{ project: Project; lang: Lang }> = ({ project, lang }) => (
-  <article className="group flex flex-col rounded-3xl overflow-hidden bg-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 border border-gray-100">
-    <div
-      className="h-48 flex items-center justify-center overflow-hidden"
-      style={{ backgroundColor: project.imageBg ?? '#0f172a' }}
+
+const ProjectLink: React.FC<{ project: Project; lang: Lang }> = ({ project, lang }) =>
+  project.link ? (
+    <a
+      href={project.link.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-2 font-semibold text-brand-teal underline decoration-brand-teal/30 underline-offset-4 hover:decoration-brand-teal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-teal"
     >
-      <img
-        src={project.image}
-        alt={project.imageAlt}
-        loading="lazy"
-        className={
-          project.imageFit === 'screenshot'
-            ? 'w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105'
-            : 'max-h-full max-w-full object-contain p-6 transition-transform duration-500 group-hover:scale-105'
-        }
-      />
-    </div>
-    <div className="flex flex-col flex-1 p-7">
-      <span className="text-xs font-bold uppercase tracking-wider text-brand-orange mb-2">
-        {project.industry[lang]}
-      </span>
-      <h4 className="text-2xl font-bold text-brand-dark mb-3">{project.name}</h4>
-      <p className="text-gray-600 mb-5">{project.summary[lang]}</p>
-      <ul className="space-y-2 mb-6">
-        {project.features[lang].map((feature) => (
-          <li key={feature} className="flex items-start gap-3 text-sm text-gray-700">
-            <FontAwesomeIcon icon={faCheck} className="text-brand-teal mt-1 shrink-0" />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
-      {project.link && (
-        <a
-          href={project.link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-auto inline-flex items-center gap-2 font-semibold text-brand-teal hover:text-brand-orange transition-colors"
-        >
-          <FontAwesomeIcon icon={project.link.kind === 'map' ? faLocationDot : faArrowUpRightFromSquare} />
-          {project.link.label[lang]}
-        </a>
-      )}
-    </div>
-  </article>
+      <FontAwesomeIcon icon={project.link.kind === 'map' ? faLocationDot : faArrowUpRightFromSquare} />
+      {project.link.label[lang]}
+    </a>
+  ) : null;
+
+const Visual: React.FC<{ project: Project; className: string }> = ({ project, className }) => (
+  <div className={`flex items-center justify-center overflow-hidden ${className}`} style={{ backgroundColor: project.imageBg ?? '#0f172a' }}>
+    <img
+      src={project.image}
+      alt={project.imageAlt}
+      loading="lazy"
+      className={project.imageFit === 'screenshot' ? 'w-full h-full object-cover object-top' : 'max-h-full max-w-full object-contain p-8'}
+    />
+  </div>
 );
 
+/** Los dos casos más parecidos a un comercio con mostrador van destacados; el resto, en lista. */
 const ProjectsSection: React.FC = () => {
   const { language } = useLanguage();
-  const t = translations[language];
   const lang: Lang = language === 'en' ? 'en' : 'es';
+  const t = content[lang].work;
+  const [first, second, ...rest] = projects;
 
   return (
-    <section id="projects" className="py-24 bg-gray-50 relative overflow-hidden">
-      <div className="absolute top-1/2 left-0 w-[40rem] h-[40rem] bg-brand-orange/5 rounded-full blur-[100px] -translate-y-1/2 -ml-20"></div>
-
-      <div className="max-w-7xl mx-auto px-4 relative z-10">
-        <div className="text-center mb-16">
-          <h3 className="text-sm font-bold text-brand-orange uppercase tracking-wider mb-2">{t.projects.eyebrow}</h3>
-          <h2 className="text-4xl md:text-5xl font-bold text-brand-dark mb-6 leading-tight">{t.projects.title}</h2>
-          <div className="w-24 h-1 bg-gradient-to-r from-brand-teal to-brand-orange mx-auto rounded-full mb-6"></div>
-          <p className="text-lg text-gray-600 max-w-3xl mx-auto">{t.projects.description}</p>
+    <section id="projects" className="bg-cemento py-20 md:py-28 scroll-mt-20">
+      <div className="max-w-7xl mx-auto px-4 md:px-8">
+        <div className="max-w-3xl">
+          <h2 className="text-brand-dark font-extrabold text-4xl md:text-5xl leading-[1.05] tracking-[-0.015em] [font-stretch:115%]">{t.title}</h2>
+          <p className="mt-5 text-lg text-brand-dark/75">{t.intro}</p>
         </div>
 
-        {/* Demo en video: es lo primero que ve quien llega desde un mail. */}
-        <div className="grid lg:grid-cols-5 gap-10 items-center mb-20">
-          <div className="lg:col-span-3 rounded-3xl overflow-hidden shadow-2xl bg-brand-dark">
-            <video
-              className="w-full aspect-video"
-              src="/video/demo-sistema-gestion.mp4"
-              poster="/video/demo-poster.jpg"
-              controls
-              playsInline
-              preload="none"
-            />
-          </div>
-          <div className="lg:col-span-2">
-            <h3 className="text-3xl font-bold text-brand-dark mb-4">{t.projects.videoTitle}</h3>
-            <p className="text-gray-600 mb-6">{t.projects.videoDescription}</p>
-            <ul className="space-y-3">
-              {t.projects.videoPoints.map((point: string) => (
-                <li key={point} className="flex items-start gap-3 text-gray-700">
-                  <FontAwesomeIcon icon={faCheck} className="text-brand-orange mt-1 shrink-0" />
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {projects.map((project) => (
-            <ProjectCard key={project.name} project={project} lang={lang} />
+        <div className="mt-14 grid lg:grid-cols-2 gap-8">
+          {[first, second].map((p) => (
+            <article key={p.name} className="rounded-xl overflow-hidden bg-white ring-1 ring-brand-dark/10">
+              <Visual project={p} className="h-56 md:h-64" />
+              <div className="p-7 md:p-9">
+                <p className="text-sm font-semibold text-brand-teal">{p.industry[lang]}</p>
+                <h3 className="mt-2 font-extrabold text-3xl text-brand-dark [font-stretch:112%]">{p.name}</h3>
+                <p className="mt-3 text-brand-dark/75 leading-relaxed">{p.summary[lang]}</p>
+                <ul className="mt-5 space-y-2">
+                  {p.features[lang].map((f) => (
+                    <li key={f} className="flex gap-3 text-brand-dark">
+                      <FontAwesomeIcon icon={faCheck} className="mt-1 shrink-0 text-brand-teal" />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-6"><ProjectLink project={p} lang={lang} /></div>
+              </div>
+            </article>
           ))}
-
-          <a
-            href="#contact"
-            className="group flex flex-col justify-center rounded-3xl p-8 bg-gradient-to-br from-brand-dark to-brand-teal text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 min-h-[22rem]"
-          >
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-orange mb-3">{t.projects.ctaEyebrow}</span>
-            <h4 className="text-3xl font-bold mb-4">{t.projects.ctaTitle}</h4>
-            <p className="text-gray-200 mb-8">{t.projects.ctaDescription}</p>
-            <span className="inline-flex items-center gap-3 font-semibold text-brand-orange">
-              {t.projects.ctaButton}
-              <FontAwesomeIcon icon={faArrowRight} className="transition-transform group-hover:translate-x-1" />
-            </span>
-          </a>
         </div>
+
+        <ul className="mt-8 divide-y divide-brand-dark/15 border-y border-brand-dark/15">
+          {rest.map((p) => (
+            <li key={p.name} className="grid md:grid-cols-[14rem_1fr_auto] gap-6 py-7 items-center">
+              <Visual project={p} className="h-28 rounded-lg ring-1 ring-brand-dark/10" />
+              <div>
+                <p className="text-sm font-semibold text-brand-teal">{p.industry[lang]}</p>
+                <h3 className="mt-1 font-bold text-2xl text-brand-dark [font-stretch:110%]">{p.name}</h3>
+                <p className="mt-2 text-brand-dark/75 leading-relaxed max-w-[60ch]">{p.summary[lang]} {p.features[lang].join('. ')}.</p>
+              </div>
+              <ProjectLink project={p} lang={lang} />
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

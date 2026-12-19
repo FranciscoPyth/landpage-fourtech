@@ -12,6 +12,18 @@
   }
 }
 
+/* Lectura del remito en el encabezado: el único movimiento automático de la página. */
+@keyframes remito-scan {
+  from { top: -2.5rem; }
+  to { top: 100%; }
+}
+.remito-scan {
+  animation: remito-scan 1.6s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .remito-scan { animation: none; opacity: 0; }
+}
+
 @layer utilities {
   .glass-effect {
     @apply bg-white/10 backdrop-blur-md border border-white/20 shadow-[0_4px_30px_rgba(0,0,0,0.1)];
