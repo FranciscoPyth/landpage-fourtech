@@ -1,33 +1,34 @@
 import React, { useRef, useState } from 'react';
-import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion';
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faArrowUpRightFromSquare, faCheck, faLocationDot, faPlay } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faArrowUpRightFromSquare, faCheck, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { useLanguage } from '../context/LanguageContext';
 import { translations } from '../translations';
+import { FloatingPaths } from './ui/background-paths';
 
 type Lang = 'es' | 'en';
+
+/** Qué se ve en el panel de cada proyecto. */
+type Visual =
+  | { kind: 'logo'; src: string; square?: boolean; plate?: string }
+  | { kind: 'shot'; src: string }
+  | { kind: 'ticket' };
 
 interface Project {
   name: string;
   industry: Record<Lang, string>;
   summary: Record<Lang, string>;
   features: Record<Lang, string[]>;
-  /** Degradé de fondo de la presentación, con los colores de la marca. */
-  theme: [string, string];
-  /** Captura del sistema o del sitio. Si no hay (sistemas privados), se muestra el logo o el nombre. */
-  shot?: string;
-  logo?: string;
-  /** El logo es un ícono cuadrado (va sin placa) en lugar de un logotipo horizontal. */
-  logoIsIcon?: boolean;
-  link?: { href: string; label: Record<Lang, string>; kind: 'site' | 'map' };
+  visual: Visual;
+  link?: { href: string; label: Record<Lang, string> };
 }
 
-// Los sistemas de clientes con login se muestran con su pantalla de entrada (sin datos) y el logo de
-// la marca, sin link al sistema. Consultores es privado y MesaYa se muestra recién con NDA: van sin captura.
+// Los sistemas de clientes van con el logo de la marca, sin link al sistema (tienen login).
+// Consultores es privado y MesaYa se muestra con NDA: MesaYa va con una comanda de ejemplo.
 const projects: Project[] = [
   {
     name: 'Cloro Super',
-    industry: { es: 'Limpieza y piletas · Córdoba', en: 'Cleaning & pool supplies · Córdoba' },
+    industry: { es: 'Limpieza y piletas, Córdoba', en: 'Cleaning & pool supplies, Córdoba' },
     summary: {
       es: 'Sistema de ventas, stock y caja hecho a medida para su local, usable desde la compu o el celular.',
       en: 'Custom sales, inventory and cash system for their store, usable from desktop or phone.',
@@ -36,14 +37,10 @@ const projects: Project[] = [
       es: ['Punto de venta con lector de código de barras', 'Conciliación automática de cobros de Mercado Pago', 'Carga de remitos con IA: foto, PDF o voz'],
       en: ['Point of sale with barcode scanner', 'Automatic Mercado Pago payment reconciliation', 'AI-powered delivery note entry: photo, PDF or voice'],
     },
-    theme: ['#075985', '#38bdf8'],
-    shot: '/proyectos/cloro-sistema.jpg',
-    logo: '/proyectos/cloro-super.png',
-    logoIsIcon: true,
+    visual: { kind: 'logo', src: '/proyectos/cloro-super.png', square: true },
     link: {
       href: 'https://www.google.com/maps/place/CLORO+Super/@-31.3536565,-64.2495555,16z/data=!4m6!3m5!1s0x94329eb190e3e813:0xc99a410ae25f79c9!8m2!3d-31.3536565!4d-64.2495555',
       label: { es: 'Ver el comercio', en: 'See the store' },
-      kind: 'map',
     },
   },
   {
@@ -57,9 +54,7 @@ const projects: Project[] = [
       es: ['Órdenes de servicio e historial por patente', 'Facturación electrónica ARCA', 'Módulo contable: Libro IVA, mayores y asientos'],
       en: ['Service orders and history by license plate', 'Electronic invoicing (ARCA)', 'Accounting: VAT ledger, general ledger and entries'],
     },
-    theme: ['#1c1917', '#c2410c'],
-    shot: '/proyectos/drive-sistema.jpg',
-    logo: '/proyectos/lubriya.png',
+    visual: { kind: 'logo', src: '/proyectos/lubriya.png' },
   },
   {
     name: 'Consultores Industriales',
@@ -72,25 +67,24 @@ const projects: Project[] = [
       es: ['Ingreso de muestras y hojas de trabajo por analista', 'Informes con verificación online', 'Portal para que cada cliente consulte sus resultados'],
       en: ['Sample intake and per-analyst worksheets', 'Reports with online verification', 'Client portal to check results'],
     },
-    theme: ['#0b2a5b', '#166534'],
-    logo: '/proyectos/consultores-industriales.png',
+    visual: { kind: 'logo', src: '/proyectos/consultores-industriales.png', plate: '#F8F6EC' },
   },
   {
     name: 'MesaYa',
-    industry: { es: 'Restaurantes · Producto propio', en: 'Restaurants · Our product' },
+    industry: { es: 'Restaurantes, producto propio', en: 'Restaurants, our own product' },
     summary: {
       es: 'Nuestro sistema para restaurantes: los pedidos llegan a la cocina al instante y el mozo se libera para atender.',
       en: 'Our restaurant system: orders reach the kitchen instantly and waiters are free to focus on guests.',
     },
     features: {
-      es: ['Pedidos directo a cocina, sin errores de anotación', 'Tiempo estimado real para cada pedido', 'Cuenta dividida y cobro por transferencia o Mercado Pago'],
-      en: ['Orders go straight to the kitchen, no note-taking errors', 'Real estimated time for every order', 'Split bills and payment by bank transfer or Mercado Pago'],
+      es: ['Pedidos directo a cocina, sin errores de anotación', 'Tiempo estimado real para cada pedido', 'Cuenta dividida y pago por transferencia'],
+      en: ['Orders go straight to the kitchen, no note-taking errors', 'Real estimated time for every order', 'Split bills and payment by bank transfer'],
     },
-    theme: ['#3f0d1b', '#be123c'],
+    visual: { kind: 'ticket' },
   },
   {
     name: 'Cuocere',
-    industry: { es: 'Alimentos saludables · E-commerce', en: 'Healthy food · E-commerce' },
+    industry: { es: 'Alimentos saludables, tienda online', en: 'Healthy food, online store' },
     summary: {
       es: 'Tienda online con panel de administración propio, pensada para vender sin depender de terceros.',
       en: 'Online store with its own admin panel, built to sell without depending on third parties.',
@@ -99,13 +93,12 @@ const projects: Project[] = [
       es: ['Catálogo, combos y carrito con pedido por WhatsApp', 'Conciliación de transferencias con Mercado Pago', 'Panel para gestionar productos, pedidos y precios'],
       en: ['Catalog, bundles and cart with WhatsApp checkout', 'Bank transfer reconciliation via Mercado Pago', 'Admin panel for products, orders and prices'],
     },
-    theme: ['#14532d', '#84cc16'],
-    shot: '/proyectos/cuocere-captura.jpg',
-    link: { href: 'https://cuocere.shop/', label: { es: 'Ver la tienda', en: 'Visit the store' }, kind: 'site' },
+    visual: { kind: 'shot', src: '/proyectos/cuocere-captura.jpg' },
+    link: { href: 'https://cuocere.shop/', label: { es: 'Ver la tienda', en: 'Visit the store' } },
   },
   {
     name: 'KioscoIA',
-    industry: { es: 'Kioscos · Producto propio', en: 'Convenience stores · Our product' },
+    industry: { es: 'Kioscos, producto propio', en: 'Convenience stores, our own product' },
     summary: {
       es: 'Nuestro sistema para kioscos: ventas, stock, fiados y caja, todo desde el celular.',
       en: 'Our system for convenience stores: sales, stock, credit and cash, all from a phone.',
@@ -114,9 +107,8 @@ const projects: Project[] = [
       es: ['Compras cargadas con una foto del remito o un audio', 'Fiados con recordatorio por WhatsApp', 'Caja y márgenes al día, sin planillas'],
       en: ['Purchases entered from a photo or a voice note', 'Store credit with WhatsApp reminders', 'Cash and margins up to date, no spreadsheets'],
     },
-    theme: ['#020617', '#047857'],
-    shot: '/proyectos/kioscoia-captura.jpg',
-    link: { href: 'https://kioscoia.com/', label: { es: 'Conocer KioscoIA', en: 'Discover KioscoIA' }, kind: 'site' },
+    visual: { kind: 'shot', src: '/proyectos/kioscoia-captura.jpg' },
+    link: { href: 'https://kioscoia.com/', label: { es: 'Conocer KioscoIA', en: 'Discover KioscoIA' } },
   },
 ];
 
@@ -154,142 +146,172 @@ const DemoVideo: React.FC<{ label: string; play: string }> = ({ label, play }) =
   );
 };
 
-/** Presentación de producto: degradé de la marca, captura en una ventana que sale del cuadro y sello con el logo. */
-const Showcase: React.FC<{ project: Project; className?: string }> = ({ project, className = '' }) => {
-  const [from, to] = project.theme;
-  return (
-    <div
-      className={`relative overflow-hidden rounded-3xl ${className}`}
-      style={{ backgroundImage: `linear-gradient(135deg, ${from} 0%, ${to} 100%)` }}
-    >
-      <div className="pointer-events-none absolute -top-1/3 -right-1/4 h-[80%] w-[70%] rounded-full bg-white/20 blur-3xl" />
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{ backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)', backgroundSize: '22px 22px' }}
-      />
 
-      {project.shot ? (
-        <>
-          <div className="absolute left-[7%] top-[5.5%] flex items-center gap-3">
-            {project.logo &&
-              (project.logoIsIcon ? (
-                <img src={project.logo} alt="" className="h-9 w-9 rounded-xl shadow-lg ring-1 ring-white/30 object-cover" />
-              ) : (
-                <span className="flex h-9 items-center rounded-xl bg-white px-2.5 shadow-lg">
-                  <img src={project.logo} alt="" className="h-5 w-auto" />
-                </span>
-              ))}
-            <span className="text-sm font-semibold text-white/90 drop-shadow">{project.name}</span>
-          </div>
-          <div className="absolute left-[7%] top-[17%] w-[93%] overflow-hidden rounded-tl-2xl bg-white shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-black/10">
-            <div className="flex h-7 items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-3">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-            </div>
-            <img src={project.shot} alt={`Captura de ${project.name}`} className="block w-full" />
-          </div>
-        </>
-      ) : project.logo ? (
-        <div className="absolute inset-0 flex items-center justify-center p-10">
-          <div className="rounded-3xl bg-white/95 px-10 py-8 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.5)]">
-            <img src={project.logo} alt={`Logo de ${project.name}`} className="max-h-28 w-auto" />
-          </div>
-        </div>
-      ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-          <span className="text-6xl md:text-8xl font-bold tracking-tighter drop-shadow-lg">{project.name}</span>
-          <span className="mt-3 text-white/70 font-medium">{project.industry.es}</span>
-        </div>
-      )}
+/** Las mismas líneas en movimiento del inicio. Memo para que no se reinicien al cambiar de proyecto. */
+const Lines = React.memo(() => (
+  <div className="absolute inset-0 opacity-60">
+    <FloatingPaths position={1} />
+    <FloatingPaths position={-1} />
+  </div>
+));
+
+/** Comanda de ejemplo para MesaYa (no hay capturas públicas: el sistema se muestra con NDA). */
+const KitchenTicket: React.FC<{ lang: Lang }> = ({ lang }) => {
+  const es = lang === 'es';
+  const items = es
+    ? [['2', 'Milanesa napolitana'], ['1', 'Ensalada completa'], ['3', 'Agua sin gas']]
+    : [['2', 'Breaded steak'], ['1', 'House salad'], ['3', 'Still water']];
+  return (
+    <div className="w-[min(18rem,80%)] rotate-[-2deg] scale-[0.72] sm:scale-100 rounded-2xl bg-white p-6 font-mono text-sm text-slate-800 shadow-[0_40px_80px_-30px_rgba(15,23,42,0.45)] ring-1 ring-black/5">
+      <div className="flex items-baseline justify-between">
+        <span className="text-lg font-bold">{es ? 'Mesa 7' : 'Table 7'}</span>
+        <span className="text-xs text-slate-400">21:42</span>
+      </div>
+      <div className="my-4 border-t border-dashed border-slate-300" />
+      <ul className="space-y-2">
+        {items.map(([qty, item]) => (
+          <li key={item} className="flex gap-3">
+            <span className="font-bold">{qty}</span>
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="my-4 border-t border-dashed border-slate-300" />
+      <div className="flex items-center justify-between font-sans">
+        <span className="text-xs text-slate-500">{es ? 'Sale de cocina en' : 'Ready in'}</span>
+        <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">12 min</span>
+      </div>
     </div>
   );
 };
 
-const Details: React.FC<{ project: Project; lang: Lang }> = ({ project, lang }) => (
+/** Panel claro con las líneas del inicio y, encima, el logo, la captura o la comanda. */
+const Panel: React.FC<{ project: Project; lang: Lang; className?: string }> = ({ project, lang, className = '' }) => {
+  const v = project.visual;
+  return (
+    <div className={`relative overflow-hidden rounded-[2rem] bg-neutral-100 ring-1 ring-black/5 ${className}`}>
+      <Lines />
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.div
+          key={project.name}
+          initial={{ opacity: 0, scale: 0.94, filter: 'blur(10px)' }}
+          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, scale: 1.04, filter: 'blur(10px)' }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-0 flex items-center justify-center p-8 md:p-12"
+        >
+          {v.kind === 'logo' &&
+            (v.square ? (
+              <img src={v.src} alt={`Logo de ${project.name}`} className="h-[55%] w-auto rounded-[1.75rem] shadow-[0_40px_80px_-30px_rgba(15,23,42,0.5)]" />
+            ) : (
+              <div style={{ backgroundColor: v.plate ?? '#ffffff' }} className="rounded-3xl px-8 py-7 md:px-12 md:py-10 shadow-[0_40px_80px_-30px_rgba(15,23,42,0.35)] ring-1 ring-black/5">
+                <img src={v.src} alt={`Logo de ${project.name}`} className="h-14 md:h-20 w-auto" />
+              </div>
+            ))}
+          {v.kind === 'shot' && (
+            <img
+              src={v.src}
+              alt={`Captura de ${project.name}`}
+              className="max-h-full w-full rounded-2xl object-cover object-top shadow-[0_40px_80px_-30px_rgba(15,23,42,0.5)] ring-1 ring-black/10"
+            />
+          )}
+          {v.kind === 'ticket' && <KitchenTicket lang={lang} />}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+};
+
+/** El nombre del proyecto entra letra por letra, igual que el título del inicio. */
+const BigName: React.FC<{ name: string; animate: boolean }> = ({ name, animate }) => (
+  <h4
+    aria-label={name}
+    className="font-bold tracking-tighter leading-[0.9] text-[clamp(3rem,6.6vw,7.25rem)] lg:whitespace-nowrap"
+  >
+    {name.split(' ').map((word, wi) => (
+      <span key={wi} className="inline-block mr-[0.22em] last:mr-0 overflow-hidden pb-[0.08em] align-bottom">
+        {word.split('').map((letter, li) => (
+          <motion.span
+            key={li}
+            aria-hidden
+            initial={animate ? { y: '100%', opacity: 0 } : false}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: wi * 0.08 + li * 0.025, type: 'spring', stiffness: 150, damping: 25 }}
+            className="inline-block text-transparent bg-clip-text bg-gradient-to-r from-neutral-900 to-neutral-700/80"
+          >
+            {letter}
+          </motion.span>
+        ))}
+      </span>
+    ))}
+  </h4>
+);
+
+const Info: React.FC<{ project: Project; lang: Lang; features?: boolean }> = ({ project, lang, features = true }) => (
   <div>
-    <p className="text-lg md:text-xl text-slate-600 leading-relaxed max-w-[46ch]">{project.summary[lang]}</p>
-    <ul className="mt-7 hidden sm:block divide-y divide-slate-200 border-y border-slate-200 max-w-[46ch]">
-      {project.features[lang].map((feature) => (
-        <li key={feature} className="flex items-center gap-3 py-3 text-slate-800">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-orange/10">
-            <FontAwesomeIcon icon={faCheck} className="text-[11px] text-brand-orange" />
-          </span>
-          <span>{feature}</span>
-        </li>
-      ))}
-    </ul>
+    <p className="text-sm font-semibold text-brand-orange">{project.industry[lang]}</p>
+    <p className="mt-3 text-lg text-slate-700 leading-relaxed max-w-[42ch]">{project.summary[lang]}</p>
+    {features && (
+      <ul className="mt-6 space-y-2.5 max-w-[42ch]">
+        {project.features[lang].map((f) => (
+          <li key={f} className="flex gap-3 text-[15px] text-slate-500">
+            <span className="mt-[0.6em] h-px w-4 shrink-0 bg-slate-400" />
+            {f}
+          </li>
+        ))}
+      </ul>
+    )}
     {project.link && (
       <a
         href={project.link.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="group mt-7 inline-flex items-center gap-3 rounded-[1.15rem] px-5 py-3 font-semibold text-slate-900 bg-white/80 backdrop-blur-md border border-slate-200 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.25)] hover:-translate-y-0.5 transition-all"
+        className="mt-6 inline-flex items-center gap-2 text-[15px] font-semibold text-slate-900 underline decoration-slate-300 underline-offset-[6px] hover:decoration-brand-orange transition-colors"
       >
-        <FontAwesomeIcon icon={project.link.kind === 'map' ? faLocationDot : faArrowUpRightFromSquare} className="text-brand-orange" />
         {project.link.label[lang]}
+        <FontAwesomeIcon icon={faArrowUpRightFromSquare} className="text-xs text-slate-400" />
       </a>
     )}
   </div>
 );
 
 /**
- * Imagen de un proyecto dentro del escenario fijo. La primera ya está; cada una de las siguientes
- * sube desde abajo cuando el scroll llega a su tramo, y la anterior se achica un poco hacia atrás.
- */
-const StageImage: React.FC<{ project: Project; index: number; total: number; progress: MotionValue<number> }> = ({
-  project,
-  index,
-  total,
-  progress,
-}) => {
-  const start = (index - 0.6) / total;
-  const end = index / total;
-  const nextStart = (index + 0.65) / total; // la anterior se achica recién cuando la siguiente ya la tapa
-  const nextEnd = (index + 1) / total;
-  const y = useTransform(progress, [start, end], index === 0 ? ['0%', '0%'] : ['110%', '0%']);
-  const scale = useTransform(progress, [nextStart, nextEnd], [1, index === total - 1 ? 1 : 0.92]);
-
-  return (
-    <motion.div style={{ y, scale, zIndex: index }} className="absolute inset-0 origin-top">
-      <Showcase project={project} className="h-full w-full shadow-[0_30px_80px_-30px_rgba(15,23,42,0.45)]" />
-    </motion.div>
-  );
-};
-
-/**
- * Proyectos contados con el scroll: la sección queda fija y, a medida que se baja, entra cada
- * proyecto. Con "reducir movimiento" se muestran uno debajo del otro, sin efecto.
+ * Proyectos contados con el scroll: la sección queda fija y cada tramo de scroll cambia de proyecto.
+ * A la izquierda la lista (se puede tocar para saltar), a la derecha el panel y abajo el nombre gigante.
+ * Con "reducir movimiento" se muestran uno debajo del otro, sin efecto.
  */
 const ProjectScroll: React.FC<{ lang: Lang }> = ({ lang }) => {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
   const [active, setActive] = useState(0);
+  const [touched, setTouched] = useState(false);
   const total = projects.length;
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] });
 
   useMotionValueEvent(scrollYProgress, 'change', (v) => {
-    const next = Math.min(total - 1, Math.max(0, Math.round(v * total - 0.3)));
-    setActive((prev) => (prev === next ? prev : next));
+    const next = Math.min(total - 1, Math.max(0, Math.floor(v * total * 0.999)));
+    setActive((prev) => {
+      if (prev !== next) setTouched(true);
+      return next;
+    });
   });
 
-  const Text: React.FC<{ project: Project }> = ({ project }) => (
-    <>
-      <h4 className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tighter text-slate-900 leading-[0.95]">{project.name}</h4>
-      <span className="mt-4 inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">{project.industry[lang]}</span>
-      <div className="mt-6">
-        <Details project={project} lang={lang} />
-      </div>
-    </>
-  );
+  const goTo = (i: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const run = el.offsetHeight - window.innerHeight;
+    window.scrollTo({ top: top + ((i + 0.5) / total) * run, behavior: 'smooth' });
+  };
 
   if (reduce) {
     return (
-      <div className="space-y-20">
+      <div className="space-y-24">
         {projects.map((p) => (
-          <div key={p.name} className="grid lg:grid-cols-2 gap-10 items-center">
-            <Showcase project={p} className="aspect-[16/10]" />
-            <div><Text project={p} /></div>
+          <div key={p.name}>
+            <Panel project={p} lang={lang} className="aspect-[16/10]" />
+            <div className="mt-8"><BigName name={p.name} animate={false} /></div>
+            <div className="mt-6"><Info project={p} lang={lang} /></div>
           </div>
         ))}
       </div>
@@ -299,37 +321,54 @@ const ProjectScroll: React.FC<{ lang: Lang }> = ({ lang }) => {
   const current = projects[active];
 
   return (
-    <div ref={ref} style={{ height: `${total * 90}vh` }} className="relative">
-      <div className="sticky top-0 h-[100svh] flex items-start lg:items-center pt-32 lg:pt-20 pb-6">
-        <div className="w-full grid lg:grid-cols-12 gap-6 lg:gap-14 items-center">
-          <div className="order-2 lg:order-1 lg:col-span-5">
-            <div className="flex items-center gap-4 text-sm font-semibold text-slate-400 tabular-nums">
-              <span className="text-slate-900">{String(active + 1).padStart(2, '0')}</span>
-              <span className="relative h-0.5 w-24 overflow-hidden rounded-full bg-slate-200">
-                <motion.span style={{ scaleX: scrollYProgress }} className="absolute inset-0 origin-left bg-brand-orange" />
-              </span>
-              <span>{String(total).padStart(2, '0')}</span>
-            </div>
+    <div ref={ref} style={{ height: `${total * 85}vh` }} className="relative">
+      <div className="sticky top-0 h-[100svh] flex flex-col pt-32 pb-8 lg:pt-36 lg:pb-10">
+        <div className="flex-1 min-h-0 grid lg:grid-cols-12 gap-6 lg:gap-12">
+          <div className="hidden lg:flex lg:col-span-4 flex-col justify-between min-h-0">
+            <ol className="space-y-1.5">
+              {projects.map((p, i) => (
+                <li key={p.name}>
+                  <button
+                    type="button"
+                    onClick={() => goTo(i)}
+                    className={`group flex items-center gap-3 text-left text-[15px] transition-colors ${
+                      i === active ? 'text-slate-900 font-semibold' : 'text-slate-400 hover:text-slate-700'
+                    }`}
+                  >
+                    <span className={`h-px transition-all duration-500 ${i === active ? 'w-8 bg-brand-orange' : 'w-3 bg-slate-300 group-hover:w-5'}`} />
+                    {p.name}
+                  </button>
+                </li>
+              ))}
+            </ol>
             <AnimatePresence mode="wait">
               <motion.div
                 key={current.name}
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
+                exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.3 }}
-                className="mt-5"
               >
-                <Text project={current} />
+                <Info project={current} lang={lang} />
               </motion.div>
             </AnimatePresence>
           </div>
+          <Panel project={current} lang={lang} className="lg:col-span-8 min-h-[14rem]" />
+        </div>
 
-          <div className="order-1 lg:order-2 lg:col-span-7">
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-3xl">
-              {projects.map((p, i) => (
-                <StageImage key={p.name} project={p} index={i} total={total} progress={scrollYProgress} />
-              ))}
-            </div>
+        <div className="mt-6 lg:mt-8">
+          <div className="flex gap-1.5 lg:hidden mb-4">
+            {projects.map((p, i) => (
+              <span key={p.name} className={`h-1 flex-1 rounded-full transition-colors ${i <= active ? 'bg-slate-900' : 'bg-slate-200'}`} />
+            ))}
+          </div>
+          <BigName key={current.name} name={current.name} animate={touched} />
+          <div className="lg:hidden mt-4">
+            <AnimatePresence mode="wait">
+              <motion.div key={current.name} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                <Info project={current} lang={lang} features={false} />
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
       </div>
