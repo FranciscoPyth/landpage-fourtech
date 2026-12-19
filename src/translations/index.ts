@@ -27,6 +27,8 @@ export const translations = {
       description: 'Every business works differently. That is why we do not sell off-the-shelf software: we build the system around the way your business already works, and we stay by your side after launch.',
       videoTitle: 'See a system in action',
       videoDescription: 'Two minutes inside a sales and inventory system like the ones we build: the same flow your team would use every day.',
+      videoLabel: 'Management system demo',
+      videoPlay: 'Watch the demo (2 min)',
       videoPoints: [
         'Sales with barcode scanner, and stock that updates instantly',
         'Supplier delivery notes loaded from a photo or a PDF',
@@ -140,6 +142,8 @@ export const translations = {
       description: 'Cada negocio trabaja distinto. Por eso no vendemos un sistema enlatado: lo construimos alrededor de cómo ya trabaja el tuyo, y te acompañamos después de ponerlo en marcha.',
       videoTitle: 'Mirá un sistema funcionando',
       videoDescription: 'Dos minutos adentro de un sistema de ventas y stock como los que hacemos: el mismo circuito que usaría tu equipo todos los días.',
+      videoLabel: 'Demo del sistema de gestión',
+      videoPlay: 'Ver la demo (2 min)',
       videoPoints: [
         'Ventas con lector de código de barras y stock que se actualiza al instante',
         'Remitos de proveedores cargados con una foto o un PDF',
