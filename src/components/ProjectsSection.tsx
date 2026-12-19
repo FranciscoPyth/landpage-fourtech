@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faArrowUpRightFromSquare, faCheck, faLocationDot, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { useLanguage } from '../context/LanguageContext';
@@ -187,46 +188,126 @@ const DemoVideo: React.FC<{ label: string; play: string }> = ({ label, play }) =
   );
 };
 
-const ProjectCard: React.FC<{ project: Project; lang: Lang }> = ({ project, lang }) => (
-  <article className="group flex flex-col rounded-3xl overflow-hidden bg-white border border-slate-200 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300">
-    <div className="h-52 flex items-center justify-center overflow-hidden" style={{ backgroundColor: project.imageBg ?? '#0f172a' }}>
-      <img
-        src={project.image}
-        alt={project.imageAlt}
-        loading="lazy"
-        className={
-          project.imageFit === 'screenshot'
-            ? `w-full h-full object-cover ${project.imagePosition ?? 'object-top'} transition-transform duration-500 group-hover:scale-105`
-            : 'max-h-full max-w-full object-contain p-8 transition-transform duration-500 group-hover:scale-105'
-        }
-      />
-    </div>
-    <div className="flex flex-col flex-1 p-7">
-      <span className="text-sm font-semibold text-brand-teal mb-2">{project.industry[lang]}</span>
-      <h4 className="text-2xl font-bold tracking-tight text-slate-900 mb-3">{project.name}</h4>
-      <p className="text-slate-600 mb-5">{project.summary[lang]}</p>
-      <ul className="space-y-2 mb-6">
-        {project.features[lang].map((feature) => (
-          <li key={feature} className="flex items-start gap-3 text-sm text-slate-700">
-            <FontAwesomeIcon icon={faCheck} className="text-brand-orange mt-1 shrink-0" />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
-      {project.link && (
-        <a
-          href={project.link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-auto inline-flex items-center gap-2 font-semibold text-slate-900 hover:text-brand-orange transition-colors"
-        >
-          <FontAwesomeIcon icon={project.link.kind === 'map' ? faLocationDot : faArrowUpRightFromSquare} />
-          {project.link.label[lang]}
-        </a>
-      )}
-    </div>
-  </article>
+/** Imagen grande del proyecto: logos enteros sobre el color de la marca, capturas a sangre. */
+const Showcase: React.FC<{ project: Project; className?: string }> = ({ project, className = '' }) => (
+  <div
+    className={`relative overflow-hidden rounded-3xl ring-1 ring-slate-200 flex items-center justify-center ${className}`}
+    style={{ backgroundColor: project.imageBg ?? '#0f172a' }}
+  >
+    <img
+      src={project.image}
+      alt={project.imageAlt}
+      className={
+        project.imageFit === 'screenshot'
+          ? `absolute inset-0 h-full w-full object-cover ${project.imagePosition ?? 'object-top'}`
+          : 'max-h-[70%] max-w-[75%] object-contain'
+      }
+    />
+  </div>
 );
+
+const Details: React.FC<{ project: Project; lang: Lang }> = ({ project, lang }) => (
+  <div>
+    <p className="text-lg md:text-xl text-slate-700 leading-relaxed max-w-[52ch]">{project.summary[lang]}</p>
+    <ul className="mt-5 grid sm:grid-cols-2 gap-x-8 gap-y-2">
+      {project.features[lang].map((feature) => (
+        <li key={feature} className="flex items-start gap-3 text-slate-600">
+          <FontAwesomeIcon icon={faCheck} className="text-brand-orange mt-1 shrink-0" />
+          <span>{feature}</span>
+        </li>
+      ))}
+    </ul>
+    {project.link && (
+      <a
+        href={project.link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-6 inline-flex items-center gap-2 font-semibold text-slate-900 hover:text-brand-orange transition-colors"
+      >
+        <FontAwesomeIcon icon={project.link.kind === 'map' ? faLocationDot : faArrowUpRightFromSquare} />
+        {project.link.label[lang]}
+      </a>
+    )}
+  </div>
+);
+
+/**
+ * Índice de proyectos: los nombres en grande a la izquierda y un panel que cambia al elegir uno.
+ * En celular se comporta como acordeón (el panel se abre debajo del nombre elegido).
+ */
+const ProjectIndex: React.FC<{ lang: Lang }> = ({ lang }) => {
+  const [active, setActive] = useState(0);
+  // Elegir con el mouse solo en compu: en el celular el acordeón mueve la lista y el 'hover' saltaba a otro proyecto.
+  const [canHover] = useState(() => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (min-width: 1024px)').matches);
+  const reduce = useReducedMotion();
+  const current = projects[active];
+  const fade = reduce
+    ? {}
+    : { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.25 } };
+
+  return (
+    <div className="grid lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+      <div className="lg:col-span-5" role="tablist" aria-orientation="vertical">
+        {projects.map((p, i) => {
+          const isActive = i === active;
+          return (
+            <div key={p.name} className="border-b border-slate-200 first:border-t">
+              <button
+                type="button"
+                role="tab"
+                id={`proyecto-${i}`}
+                aria-selected={isActive}
+                aria-controls="panel-proyecto"
+                onClick={() => setActive(i)}
+                onMouseEnter={canHover ? () => setActive(i) : undefined}
+                onFocus={() => setActive(i)}
+                className="group w-full text-left py-6 flex items-center justify-between gap-6 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-orange"
+              >
+                <span>
+                  <span
+                    className={`block text-3xl sm:text-4xl xl:text-5xl font-bold tracking-tighter transition-colors duration-200 ${
+                      isActive ? 'text-slate-900' : 'text-slate-300 group-hover:text-slate-500'
+                    }`}
+                  >
+                    {p.name}
+                  </span>
+                  <span className={`mt-1 block text-sm transition-colors ${isActive ? 'text-brand-teal' : 'text-slate-400'}`}>
+                    {p.industry[lang]}
+                  </span>
+                </span>
+                <FontAwesomeIcon
+                  icon={faArrowRight}
+                  className={`text-xl transition-all duration-200 ${isActive ? 'text-brand-orange translate-x-0 opacity-100' : 'opacity-0 -translate-x-2'}`}
+                />
+              </button>
+
+              {/* Celular: el detalle se abre debajo del nombre elegido */}
+              {isActive && (
+                <div className="lg:hidden pb-8">
+                  <Showcase project={p} className="aspect-[16/10]" />
+                  <div className="mt-6">
+                    <Details project={p} lang={lang} />
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden lg:block lg:col-span-7 lg:sticky lg:top-28" id="panel-proyecto" role="tabpanel" aria-labelledby={`proyecto-${active}`}>
+        <AnimatePresence mode="wait">
+          <motion.div key={current.name} {...fade}>
+            <Showcase project={current} className="aspect-[16/10] shadow-[0_30px_80px_-30px_rgba(15,23,42,0.35)]" />
+            <div className="mt-8">
+              <Details project={current} lang={lang} />
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};
 
 const ProjectsSection: React.FC = () => {
   const { language } = useLanguage();
@@ -259,21 +340,18 @@ const ProjectsSection: React.FC = () => {
           </ul>
         </div>
 
-        <div className="mt-24 grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {projects.map((project) => (
-            <ProjectCard key={project.name} project={project} lang={lang} />
-          ))}
+        <div className="mt-28">
+          <ProjectIndex lang={lang} />
+        </div>
 
+        <div className="mt-20 flex flex-col sm:flex-row items-center justify-center gap-5 text-center">
+          <p className="text-2xl md:text-3xl font-bold tracking-tighter text-slate-900">{t.projects.ctaTitle}</p>
           <a
             href="#contact"
-            className="group relative flex flex-col justify-center rounded-3xl p-8 overflow-hidden bg-gradient-to-br from-brand-dark via-[#14394a] to-brand-teal text-white shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 min-h-[22rem]"
+            className="group inline-flex items-center gap-3 rounded-[1.15rem] px-7 py-4 font-semibold text-slate-900 bg-white/80 backdrop-blur-md border border-slate-200 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.25)] hover:shadow-[0_16px_40px_-12px_rgba(15,23,42,0.35)] hover:-translate-y-0.5 transition-all"
           >
-            <h4 className="text-3xl font-bold tracking-tight mb-4">{t.projects.ctaTitle}</h4>
-            <p className="text-slate-200 mb-8">{t.projects.ctaDescription}</p>
-            <span className="self-start inline-flex items-center gap-3 rounded-[1.15rem] px-6 py-3 font-semibold bg-white/10 backdrop-blur-md border border-white/25 group-hover:bg-white/20 transition-colors">
-              {t.projects.ctaButton}
-              <FontAwesomeIcon icon={faArrowRight} className="text-brand-orange transition-transform group-hover:translate-x-1" />
-            </span>
+            {t.projects.ctaButton}
+            <FontAwesomeIcon icon={faArrowRight} className="text-brand-orange transition-transform group-hover:translate-x-1" />
           </a>
         </div>
       </div>
