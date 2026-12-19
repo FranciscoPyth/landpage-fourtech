@@ -9,14 +9,6 @@ module.exports = {
         'brand-dark': '#172B36',
         'brand-teal': '#114C5A',
         'brand-orange': '#FF9932',
-        // Superficies de la landing comercial: gris cemento de corralón, no el crema de siempre.
-        'cemento': '#E6E8E6',
-        'cemento-claro': '#F4F5F3',
-        'papel': '#FFFDF7',
-      },
-      fontFamily: {
-        sans: ['Archivo', 'system-ui', 'sans-serif'],
-        remito: ['"Courier Prime"', 'Courier New', 'monospace'],
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-out forwards',
