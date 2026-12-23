@@ -22,10 +22,23 @@ export const translations = {
       }
     },
     projects: {
-      title: 'Access our projects',
-      githubTitle: 'Project Code',
-      githubButton: 'View on GitHub',
-      description: 'Explore our GitHub repository to access the source code of all our projects. Here you will find practical examples, detailed documentation, and the opportunity to collaborate with our team.'
+      eyebrow: 'Our work',
+      title: 'Systems already running in real businesses',
+      description: 'Every business works differently. That is why we do not sell off-the-shelf software: we build the system around the way your business already works, and we stay by your side after launch.',
+      videoTitle: 'See a system in action',
+      videoDescription: 'Two minutes inside a sales and inventory system like the ones we build: the same flow your team would use every day.',
+      videoLabel: 'Management system demo',
+      videoPlay: 'Watch the demo (2 min)',
+      videoPoints: [
+        'Sales with barcode scanner, and stock that updates instantly',
+        'Supplier delivery notes loaded from a photo or a PDF',
+        'Mercado Pago payments detected and reconciled automatically',
+        'Cash closing and reports, from your desktop or phone'
+      ],
+      ctaEyebrow: 'Your business',
+      ctaTitle: 'Is yours next?',
+      ctaDescription: 'Tell us how you work today and we will show you, in 15 minutes, what a system built for you would look like.',
+      ctaButton: 'Let’s talk'
     },
     services: {
       title: 'Our Team Skills',
@@ -124,10 +137,23 @@ export const translations = {
       }
     },
     projects: {
-      title: 'Accede a nuestros proyectos',
-      githubTitle: 'Código de Proyectos',
-      githubButton: 'Ver en GitHub',
-      description: 'Explora nuestro repositorio de GitHub para acceder al código fuente de todos nuestros proyectos. Aquí encontrarás ejemplos prácticos, documentación detallada y la oportunidad de colaborar con nuestro equipo.'
+      eyebrow: 'Nuestro trabajo',
+      title: 'Sistemas que ya funcionan en negocios reales',
+      description: 'Cada negocio trabaja distinto. Por eso no vendemos un sistema enlatado: lo construimos alrededor de cómo ya trabaja el tuyo, y te acompañamos después de ponerlo en marcha.',
+      videoTitle: 'Mirá un sistema funcionando',
+      videoDescription: 'Dos minutos adentro de un sistema de ventas y stock como los que hacemos: el mismo circuito que usaría tu equipo todos los días.',
+      videoLabel: 'Demo del sistema de gestión',
+      videoPlay: 'Ver la demo (2 min)',
+      videoPoints: [
+        'Ventas con lector de código de barras y stock que se actualiza al instante',
+        'Remitos de proveedores cargados con una foto o un PDF',
+        'Cobros de Mercado Pago detectados y conciliados solos',
+        'Cierre de caja y reportes, desde la compu o el celular'
+      ],
+      ctaEyebrow: 'Tu negocio',
+      ctaTitle: '¿El tuyo es el próximo?',
+      ctaDescription: 'Contanos cómo trabajás hoy y en 15 minutos te mostramos cómo sería un sistema hecho para vos.',
+      ctaButton: 'Hablemos'
     },
     services: {
       title: 'Habilidades de nuestro equipo',
