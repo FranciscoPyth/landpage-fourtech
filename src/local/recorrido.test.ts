@@ -1,34 +1,26 @@
-import { CENTROS_CALLE, MOMENTOS, PARADAS, PASEO_CALLE, PIEZAS, TOTAL_CUADROS, cambioEn, cercania, cuadroDe, frenoPara, linkDemo, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, seguir, tomaEn, tomasCerca, ventana } from './recorrido';
+import { CENTROS_CALLE, MOMENTOS, PARADAS, PASEO_CALLE, PIEZAS, TOTAL_CUADROS, cambioEn, cercania, cuadroDe, frenoPara, linkDemo, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, seguir, ventana } from './recorrido';
 
 describe('cuadroDe', () => {
   it('en cada momento del día cae justo en su foto', () => {
-    expect([0, 1, 2, 3].map((t) => cuadroDe(tomaEn(t), t))).toEqual(PARADAS);
+    expect([0, 1, 2, 3].map(cuadroDe)).toEqual(PARADAS);
+    expect(cuadroDe(6)).toBe(TOTAL_CUADROS - 1);
   });
-  it('entre dos momentos avanza parejo', () => {
-    expect(cuadroDe(0, 0.5)).toBe((PARADAS[0] + PARADAS[1]) / 2);
+  it('la cámara va de la calle a la caja y vuelve de corrido: nunca saltea ni retrocede', () => {
+    for (let t = 0.01; t <= 3; t += 0.01) {
+      const paso = cuadroDe(t) - cuadroDe(t - 0.01);
+      expect(paso).toBeGreaterThan(0);
+      expect(paso).toBeLessThan(2.5);
+    }
   });
-  it('cada toma se queda en su primer y en su último cuadro: nunca muestra uno de la otra', () => {
-    const [a, b, c] = [0, 1, 2].map((i) => [cuadroDe(i, -1), cuadroDe(i, 9)]);
-    expect(a[0]).toBe(0);
-    expect(b[0]).toBe(a[1] + 1);
-    expect(c[0]).toBe(b[1] + 1);
-    expect(c[1]).toBe(TOTAL_CUADROS - 1);
+  it('la persiana baja al final, con la cámara ya quieta, y le queda un buen rato', () => {
+    expect(cuadroDe(2.7)).toBeLessThanOrEqual(PARADAS[3] - 40);
+    expect(cercania(PARADAS[3] - 40)).toBe(0);
   });
 });
 
 describe('cercania', () => {
   it('es 0 con el local entero y 1 en el mostrador', () => {
-    expect([0, 1, 2, 3, 4].map((t) => cercania(tomaEn(t), t))).toEqual([0, 0, 1, 0, 0]);
-  });
-});
-
-describe('tomasCerca', () => {
-  it('mientras dura la ola están las dos tomas, y la que entra se prepara un rato antes', () => {
-    expect(tomasCerca(0.5)).toEqual([0]);
-    expect(tomasCerca(1.3)).toEqual([0, 1]);
-    expect(tomasCerca(1.6)).toEqual([0, 1]);
-    expect(tomasCerca(2.4)).toEqual([1, 2]);
-    expect(tomasCerca(5)).toEqual([2]);
+    expect(PARADAS.map(cercania)).toEqual([0, 0, 1, 0]);
   });
 });
 
@@ -55,37 +47,42 @@ describe('lugarDe', () => {
     expect(l.y).toBe(0);
     expect(l.alto).toBeCloseTo(800);
   });
-  it('en el celular no recorta el local a los costados', () => {
-    const l = lugarDe(390, 844, 640, 1138, 0);
-    expect([l.x, l.ancho]).toEqual([0, 390]);
-    expect(l.y + l.alto).toBeCloseTo(844);
+  it('en el celular el local queda entero, con aire arriba para el texto y abajo para el pie', () => {
+    for (const [w, h] of [[430, 752], [390, 664], [390, 844], [360, 640], [820, 1180]]) {
+      const l = lugarDe(w, h, 800, 1422, 0);
+      expect([l.x, l.ancho]).toEqual([0, w]);
+      // En la foto vertical el local va del 53% (techo) al 94% (vereda) del alto.
+      expect(l.y + l.alto * 0.53).toBeGreaterThan(h * 0.43);
+      expect(l.y + l.alto * 0.94).toBeLessThan(h - 36);
+    }
+  });
+  it('y en la caja la foto se apoya abajo: el mostrador no puede quedar en el aire', () => {
+    const l = lugarDe(430, 752, 800, 1422, 1);
+    expect(l.y + l.alto).toBeGreaterThanOrEqual(752);
   });
 });
 
 describe('lugarDe en un celular bajo', () => {
-  it('baja un poco la foto (recorta piso) para dejarle lugar al texto, sin que se vea un hueco', () => {
-    const l = lugarDe(360, 560, 640, 1138, 0);
-    expect(l.y).toBeGreaterThan(560 - l.alto);
-    expect(l.y).toBeLessThanOrEqual(0);
-    expect(l.y + l.alto * 0.94).toBeLessThanOrEqual(560); // La vereda termina al 94% de la foto y se ve entera.
+  it('baja la foto (recorta piso) para dejarle lugar al texto, pero la vereda se ve entera', () => {
+    const l = lugarDe(360, 560, 800, 1422, 0);
+    expect(l.y + l.alto * 0.94).toBeLessThanOrEqual(560);
+    expect(l.y + l.alto * 0.53).toBeGreaterThan(560 * 0.46);
   });
 });
 
 describe('mezclaDe', () => {
   it('en un cuadro justo dibuja uno solo', () => {
-    expect(mezclaDe(12, 0, 1)).toEqual([[12, 1]]);
+    expect(mezclaDe(12, 1)).toEqual([[12, 1]]);
   });
   it('entre dos cuadros, la suma de opacidades es 1', () => {
-    expect(mezclaDe(12.25, 0, 1)).toEqual([[12, 0.75], [13, 0.25]]);
-    expect(mezclaDe(13, 0, 2)).toEqual([[12, 0.5], [14, 0.5]]);
+    expect(mezclaDe(12.25, 1)).toEqual([[12, 0.75], [13, 0.25]]);
+    expect(mezclaDe(13, 2)).toEqual([[12, 0.5], [14, 0.5]]);
   });
-  it('nunca mezcla el final de una toma con el principio de la otra', () => {
-    for (const salto of [1, 2, 4]) for (const toma of [0, 1, 2]) for (let t = 0; t <= 3; t += 0.01) {
-      const [desde, hasta] = [cuadroDe(toma, -1), cuadroDe(toma, 9)];
-      mezclaDe(cuadroDe(toma, t), toma, salto).forEach(([i]) => {
+  it('salteando cuadros nunca pide uno que no existe', () => {
+    for (const salto of [1, 2, 4]) for (let t = 0; t <= 3; t += 0.01) {
+      mezclaDe(cuadroDe(t), salto).forEach(([i]) => {
         expect(i % salto).toBe(0);
-        expect(i).toBeGreaterThanOrEqual(desde);
-        expect(i).toBeLessThanOrEqual(hasta);
+        expect(i).toBeLessThan(TOTAL_CUADROS);
       });
     }
   });
@@ -109,27 +106,19 @@ describe('ordenDeCarga', () => {
 
 describe('ventana', () => {
   it('mira más lejos hacia donde va el scroll', () => {
-    const v = ventana(50, 0, 1, 1);
+    const v = ventana(50, 1, 1);
     expect(v[0]).toBe(50);
     expect(Math.max(...v) - 50).toBeGreaterThan(50 - Math.min(...v));
   });
-  it('no se sale de la toma', () => {
-    expect(ventana(0, 0, -1, 1).every((i) => i >= 0)).toBe(true);
-    expect(ventana(TOTAL_CUADROS - 1, 2, 1, 2).every((i) => i < TOTAL_CUADROS)).toBe(true);
-    expect(Math.max(...ventana(120, 0, 1, 1))).toBe(cuadroDe(0, 9));
+  it('no se sale de la película', () => {
+    expect(ventana(0, -1, 1).every((i) => i >= 0)).toBe(true);
+    expect(ventana(TOTAL_CUADROS - 1, 1, 2).every((i) => i < TOTAL_CUADROS)).toBe(true);
   });
 });
 
 describe('cambioEn', () => {
-  it('en cada momento de la película se ve una sola toma', () => {
-    expect([0, 1, 2, 3].map(cambioEn)).toEqual([null, null, null, null]);
-  });
-  it('de la calle a la caja y de la caja a la noche cambia de toma, de a poco', () => {
-    for (const [t, de] of [[1.59, 1], [2.43, 2]]) {
-      const [d, a, k] = cambioEn(t)!;
-      expect([d, a]).toEqual([de, de + 1]);
-      expect(k).toBeCloseTo(0.5, 1);
-    }
+  it('la película del local va de corrido: no la tapa ninguna ola', () => {
+    for (let t = 0; t <= 3; t += 0.05) expect(cambioEn(t)).toBeNull();
   });
   it('después de la noche, cada paso va de una escena a la siguiente', () => {
     expect(cambioEn(3.25)).toEqual([3, 4, 0.25]);
@@ -197,6 +186,11 @@ describe('piezasEn', () => {
     const alto = (l: typeof armado) => Math.max(...l.map((p) => p.y + p.alto)) - Math.min(...l.map((p) => p.y));
     expect(alto(separado)).toBeGreaterThan(alto(armado) * 1.3);
     separado.slice(1).forEach((p, i) => expect(p.y).toBeLessThan(separado[i].y));
+  });
+  it.each([[430, 752], [390, 664], [360, 560], [820, 1180]])('en un celular de %ix%i ocupa casi todo el ancho y deja lugar abajo para el texto de la pieza', (w, h) => {
+    const p = piezasEn(w, h, 1);
+    expect(Math.max(...p.map((x) => x.x + x.ancho)) - Math.min(...p.map((x) => x.x))).toBeGreaterThan(w * (h > 600 ? 0.8 : 0.7));
+    expect(Math.max(...p.map((x) => x.y + x.alto))).toBeLessThanOrEqual(h - 116);
   });
   it('se dibujan de la vereda al techo', () => {
     expect(piezasEn(1920, 911, 0.5).map((p) => p.nombre)).toEqual(PIEZAS);

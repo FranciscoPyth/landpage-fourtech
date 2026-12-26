@@ -1,4 +1,4 @@
-import { PARADAS, PIEZAS, cercania, cuadroDe, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, tomaEn, tomasCerca, ventana } from './recorrido';
+import { PARADAS, PIEZAS, cercania, cuadroDe, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, ventana } from './recorrido';
 import type { Lugar } from './recorrido';
 
 /** Fotos nítidas de cada momento, en el orden del día. */
@@ -7,8 +7,11 @@ export const FIJAS = ['cerrado', 'abierto', 'caja', 'noche'];
 /** Fondo de las escenas que no son una foto entera: la calle de clientes y el local desarmado. */
 export const FONDO = { calle: '#EBA21C', piezas: '#D9E8E1' };
 
-/** Las escenas de la película: una por toma. */
-export const TOMAS = ['toma0', 'toma1', 'toma2'];
+/** La escena de la película, entre las fotos y las otras escenas. */
+export const PELICULA = 'pelicula';
+
+/** Cuánto se recorrió la calle, cuánto se separaron las piezas y cuánta luz tiene cada una, de 0 a 1. */
+export interface Avance { paseo: number; arme: number; luces?: number[] }
 
 /** Un cambio de escena que llega como una ola de color desde un punto de la pantalla. */
 export interface Ola { de: string; a: string; color: string; x: number; y: number; k: number }
@@ -29,7 +32,7 @@ export class Pelicula {
   private t = 0;
   private sentido = 1;
   private ola: Ola | null = null;
-  private avance = { paseo: 0, arme: 0 };
+  private avance: Avance = { paseo: 0, arme: 0 };
   private dpr = 1;
   private w = 1;
   private h = 1;
@@ -57,7 +60,7 @@ export class Pelicula {
 
   /** Baja una foto nítida. Si ya se está bajando devuelve la misma promesa. */
   fija(nombre: string): Promise<unknown> {
-    if (TOMAS.includes(nombre)) return Promise.resolve(); // Sus cuadros ya se bajan aparte.
+    if (nombre === PELICULA) return Promise.resolve(); // Sus cuadros ya se bajan aparte.
     if (nombre === 'piezas') return Promise.all(PIEZAS.map((n) => this.fija(n)));
     let p = this.bajando.get(nombre);
     if (!p) {
@@ -90,8 +93,7 @@ export class Pelicula {
     [this.w, this.h, this.piso] = [w, h, piso];
   }
 
-  /** `avance`: cuánto se recorrió la calle y cuánto se separaron las piezas, de 0 a 1. */
-  mostrar(t: number, ola: Ola | null, avance: { paseo: number; arme: number }) {
+  mostrar(t: number, ola: Ola | null, avance: Avance) {
     if (t !== this.t) this.sentido = t > this.t ? 1 : -1;
     this.t = t;
     this.ola = ola;
@@ -104,15 +106,13 @@ export class Pelicula {
   }
 
   private decodificar() {
-    const tomas = tomasCerca(this.t);
-    const lejos = (i: number) => tomas.every((n) => Math.abs(i - cuadroDe(n, this.t)) > 12 * this.salto);
     this.listos.forEach((b, i) => {
-      if (lejos(i)) {
+      if (Math.abs(i - cuadroDe(this.t)) > 12 * this.salto) {
         b.close();
         this.listos.delete(i);
       }
     });
-    for (const i of tomas.flatMap((n) => ventana(cuadroDe(n, this.t), n, this.sentido, this.salto))) {
+    for (const i of ventana(cuadroDe(this.t), this.sentido, this.salto)) {
       const blob = this.bajados[i];
       if (!blob || this.listos.has(i) || this.pidiendo.has(i)) continue;
       if (this.pidiendo.size >= 5) break;
@@ -121,7 +121,7 @@ export class Pelicula {
         .then((b) => {
           if (this.corte.signal.aborted) return b.close();
           this.listos.set(i, b);
-          if (tomasCerca(this.t).some((n) => Math.abs(i - cuadroDe(n, this.t)) <= 2 * this.salto)) this.pintar();
+          if (Math.abs(i - cuadroDe(this.t)) <= 2 * this.salto) this.pintar();
         })
         .catch(() => {
           this.bajados[i] = undefined;
@@ -136,7 +136,7 @@ export class Pelicula {
   pintar() {
     const { ctx, ola } = this;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (!ola) return void (this.toma(tomaEn(this.t)) || this.foto(FIJAS[Math.min(Math.round(this.t), 3)]) || this.foto(FIJAS[0]));
+    if (!ola) return void (this.cuadro() || this.foto(FIJAS[Math.min(Math.round(this.t), 3)]) || this.foto(FIJAS[0]));
     if (ola.k >= 1 && this.escena(ola.a)) return;
     this.escena(ola.de);
     if (ola.k <= 0) return;
@@ -151,37 +151,41 @@ export class Pelicula {
     ctx.restore();
   }
 
-  private toma(n: number): boolean {
-    const pos = cuadroDe(n, this.t);
+  private cuadro(): boolean {
+    const pos = cuadroDe(this.t);
     // Al frenar, la foto nítida entra en el último cuadro y medio.
     const m = Math.min(Math.round(this.t), PARADAS.length - 1);
-    const falta = tomaEn(m) === n ? Math.abs(pos - PARADAS[m]) / (1.5 * this.salto) : 1;
+    const falta = Math.abs(pos - PARADAS[m]) / (1.5 * this.salto);
     if (!falta && this.foto(FIJAS[m])) return true;
-    const partes = mezclaDe(pos, n, this.salto);
+    const partes = mezclaDe(pos, this.salto);
     let dibujar = partes.filter(([i]) => this.listos.has(i));
     if (dibujar.length < partes.length) {
-      // Todavía no están los dos: va entero el más cercano que haya de esta toma.
+      // Todavía no están los dos: va entero el más cercano que haya.
       let mejor = -1;
       this.listos.forEach((_, i) => {
-        if (i >= cuadroDe(n, -1) && i <= cuadroDe(n, 9) && (mejor < 0 || Math.abs(i - pos) < Math.abs(mejor - pos))) mejor = i;
+        if (mejor < 0 || Math.abs(i - pos) < Math.abs(mejor - pos)) mejor = i;
       });
       dibujar = mejor < 0 ? [] : [[mejor, 1]];
     }
-    const cerca = cercania(n, this.t);
+    const cerca = cercania(pos);
     // Sobre un fondo opaco alcanza con poner el segundo cuadro encima con su opacidad.
     dibujar.forEach(([i, o], k) => this.dibujar(this.listos.get(i)!, cerca, k ? o : 1));
     return (falta < 1 && this.foto(FIJAS[m], dibujar.length ? 1 - falta : 1)) || dibujar.length > 0;
   }
 
   private escena(nombre: string): boolean {
-    if (TOMAS.includes(nombre)) return this.toma(TOMAS.indexOf(nombre));
+    if (nombre === PELICULA) return this.cuadro();
     if (nombre !== 'calle' && nombre !== 'piezas') return this.foto(nombre);
     const { ctx, w, h, piso, avance } = this;
     const partes = nombre === 'calle' ? [{ nombre, ...lugarCalle(w, piso, avance.paseo) }] : piezasEn(w, piso, avance.arme);
     if (!partes.every((p) => this.fijas.has(p.nombre))) return false;
     ctx.fillStyle = FONDO[nombre];
     ctx.fillRect(0, 0, w, h);
-    partes.forEach((p) => ctx.drawImage(this.fijas.get(p.nombre)!, p.x, p.y, p.ancho, p.alto));
+    partes.forEach((p, i) => {
+      ctx.globalAlpha = (nombre === 'piezas' && avance.luces?.[i]) || 1;
+      ctx.drawImage(this.fijas.get(p.nombre)!, p.x, p.y, p.ancho, p.alto);
+    });
+    ctx.globalAlpha = 1;
     if (nombre === 'calle') this.enfocar();
     return true;
   }
@@ -216,7 +220,15 @@ export class Pelicula {
     ctx.globalAlpha = opacidad;
     if (l.y > 0) ctx.drawImage(b, 0, 0, b.width, 1, l.x, 0, l.ancho, l.y + 1);
     const abajo = l.y + l.alto;
-    if (abajo < h) ctx.drawImage(b, 0, b.height - 1, b.width, 1, l.x, abajo - 1, l.ancho, h - abajo + 1);
+    if (abajo < h) {
+      // El piso sigue en espejo: estirar solo la última fila dejaba rayas.
+      const franja = Math.round(b.height * 0.04);
+      ctx.save();
+      ctx.translate(0, abajo - 1);
+      ctx.scale(1, -1);
+      ctx.drawImage(b, 0, b.height - franja, b.width, franja, l.x, abajo - 1 - h, l.ancho, h - abajo + 1);
+      ctx.restore();
+    }
     ctx.drawImage(b, l.x, l.y, l.ancho, l.alto);
     ctx.globalAlpha = 1;
   }
