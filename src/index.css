@@ -1,31 +1,521 @@
+@import '@fontsource-variable/anybody/wdth.css';
+@import '@fontsource-variable/instrument-sans/standard.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    --tinta: theme('colors.noche');
+    --boton: theme('colors.noche');
+    --boton-tinta: #fff;
+    -webkit-text-size-adjust: 100%;
   }
-  
+  /* En la caja y de noche el fondo es oscuro. Historia.tsx avisa en qué momento está. */
+  html[data-luz='noche'] {
+    --tinta: #fff;
+    --boton: theme('colors.naranja');
+    --boton-tinta: theme('colors.noche');
+  }
   body {
-    @apply font-sans antialiased bg-gray-50 text-gray-900;
+    @apply font-sans antialiased bg-white text-noche;
+    font-synthesis: none;
+  }
+  ::selection {
+    @apply bg-noche text-amarillo;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
   }
 }
 
-@layer utilities {
-  .glass-effect {
-    @apply bg-white/10 backdrop-blur-md border border-white/20 shadow-[0_4px_30px_rgba(0,0,0,0.1)];
+@layer components {
+  /* Va adentro del escenario: queda a la vista toda la película y se va con ella al llegar al pie. */
+  .cabecera {
+    @apply absolute inset-x-0 top-0 z-50 flex h-16 items-center justify-between gap-6 px-4 md:h-20 md:px-10;
+    color: var(--tinta);
+    transition: color 0.25s;
   }
-  
-  .glass-dark {
-    @apply bg-brand-dark/80 backdrop-blur-xl border border-brand-teal/30;
+
+  /* Todo pasa en una sola pantalla que queda fija mientras se desliza. */
+  .escenario {
+    @apply sticky top-0 h-[100svh] bg-naranja;
+    /* La calle es más ancha que la pantalla. Abajo no se recorta: el canvas llega hasta atrás de la barra del celular. */
+    overflow-x: clip;
   }
-  
-  .neo-glow {
-    @apply shadow-[0_0_15px_rgba(255,153,50,0.5)];
+  .escenario canvas {
+    @apply absolute inset-x-0 w-full;
+    /* Un pixel de más arriba: el scroll con decimales dejaba ver una línea blanca. */
+    top: -1px;
+    height: calc(100lvh + 2px);
+    opacity: 0;
+    transition: opacity 0.35s;
   }
-  
-  .text-gradient {
-    @apply bg-gradient-to-r from-brand-teal to-brand-orange bg-clip-text text-transparent;
+  .escenario[data-listo='si'] canvas {
+    opacity: 1;
   }
+  .foto {
+    @apply absolute inset-0 h-full w-full object-cover;
+    object-position: 50% 64%;
+  }
+
+  .momento {
+    @apply pointer-events-none absolute inset-0 z-10 flex flex-col px-4 pt-20 md:px-10;
+    color: var(--tinta);
+  }
+  /* Un poco más oscura que la tinta general: sobre el rojo del kiosco, noche no llegaba al contraste mínimo. */
+  .momento[data-n='6'] {
+    color: #0f1d25;
+  }
+  .momento.activo :is(a, button) {
+    pointer-events: auto;
+  }
+  .titular {
+    @apply font-display font-extrabold;
+    font-size: min(16.2vw, 8.1svh);
+    font-stretch: 78%;
+    line-height: 0.92;
+    letter-spacing: -0.035em;
+  }
+  .titular-solo {
+    font-size: min(22vw, 11.5svh);
+  }
+  .momento[data-n='4'] .titular {
+    font-size: min(15vw, 9svh);
+  }
+  /* La máscara deja lugar para los palitos de la p, la y y la coma. */
+  .linea {
+    @apply block overflow-hidden;
+    padding-bottom: 0.16em;
+    margin-bottom: -0.16em;
+  }
+  .sube,
+  .sube > span {
+    @apply block;
+  }
+  .momento[data-n='0'] .sube > span {
+    animation: sube 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .momento[data-n='0'] .aparece {
+    animation: aparece 0.8s 0.45s ease-out backwards;
+  }
+  .bajada {
+    @apply mt-3 text-lg font-medium leading-snug;
+    max-width: 28ch;
+    text-wrap: balance;
+  }
+  .aparece .boton {
+    @apply mt-5;
+  }
+  .nota {
+    @apply mt-4 text-base font-medium;
+  }
+
+  .activar {
+    @apply block min-h-[2.75rem] text-left underline underline-offset-4;
+    max-width: 34ch;
+  }
+
+  .rubros {
+    @apply -ml-[0.4rem] mt-2 flex flex-wrap;
+  }
+  .rubros button {
+    @apply min-h-[2.75rem] px-[0.4rem] font-semibold tracking-tight;
+    font-size: min(1.125rem, 4.2vw); /* Los cinco entran en un renglón. */
+    text-decoration: underline 0.14em transparent;
+    text-underline-offset: 0.28em;
+    touch-action: manipulation;
+    transition: text-decoration-color 0.2s;
+  }
+  .rubros button:hover {
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .rubros button[aria-pressed='true'] {
+    text-decoration-color: currentColor;
+  }
+
+  .boton {
+    @apply inline-flex min-h-[3.25rem] items-center justify-center gap-3 rounded-2xl px-6 text-base font-semibold;
+    background: var(--boton);
+    color: var(--boton-tinta);
+    touch-action: manipulation;
+    transition: transform 0.35s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.25s, color 0.25s;
+  }
+  .boton:hover {
+    transform: scale(1.03);
+  }
+  .boton:active {
+    transform: scale(0.96);
+  }
+
+  .video {
+    @apply m-auto w-[min(94vw,160svh)] max-w-none overflow-visible bg-transparent p-0;
+  }
+  .video::backdrop {
+    background: rgb(11 22 28 / 0.86);
+  }
+  .video video {
+    @apply block aspect-video w-full rounded-2xl bg-noche;
+  }
+  .video-cerrar {
+    @apply absolute -top-14 right-0 grid h-11 w-11 place-items-center text-white;
+  }
+
+  /* Versión quieta: con "reducir movimiento", cada momento es una pantalla con su foto. */
+  .quieta {
+    @apply relative;
+  }
+  .quieta .momento {
+    @apply pointer-events-auto relative h-[100svh] overflow-hidden;
+    color: theme('colors.noche');
+    background: #f0b71c; /* El color de la pared, por si el navegador es viejo y no abre las fotos. */
+  }
+  .quieta .momento > :not(picture) {
+    @apply relative;
+  }
+  .quieta .momento:is([data-n='2'], [data-n='3']) {
+    @apply bg-noche text-white;
+  }
+  .quieta .momento:is([data-n='4'], [data-n='5']) {
+    @apply h-auto min-h-[100svh] justify-center gap-6 py-20;
+    background: #eba21c;
+  }
+  .quieta .momento[data-n='5'] {
+    @apply bg-menta;
+  }
+  .calle-quieta {
+    @apply -mx-4 overflow-x-auto md:-mx-10;
+  }
+  .calle-quieta > div {
+    @apply w-max;
+  }
+  .calle-quieta img {
+    @apply h-[52svh] w-auto max-w-none;
+  }
+  .calle-quieta .calle {
+    @apply relative h-24;
+  }
+  .quieta .pieza {
+    @apply static mb-4 w-auto translate-y-0;
+  }
+  .desarmado {
+    @apply h-auto max-h-[84svh] w-auto max-w-full self-center;
+  }
+
+  /* Los nombres de la calle: el ancho, la altura y el recorrido los pone Historia.tsx para que sigan a la foto. */
+  .calle {
+    @apply absolute left-0 top-0;
+  }
+  .calle li {
+    @apply absolute -translate-x-1/2 pt-1 text-center text-base leading-snug;
+    width: 14.2%;
+  }
+  .calle strong,
+  .pieza strong {
+    @apply block text-lg font-bold leading-tight tracking-tight;
+  }
+  /* De cerca, el negocio que está en foco es el que habla. */
+  .calle li {
+    transition: opacity 0.3s;
+  }
+  .calle li :is(strong, span) {
+    transform-origin: 50% 0;
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .calle span {
+    @apply block;
+  }
+  .calle.de-cerca li:not(.foco) {
+    opacity: 0.65;
+  }
+  .calle .foco strong {
+    transform: scale(1.5);
+  }
+  .calle .foco span {
+    transform: translateY(0.75em) scale(1.12);
+  }
+  /* El enlace cubre el local entero: --alto es lo que mide la calle dibujada arriba. */
+  .calle a {
+    @apply block;
+  }
+  .calle a::before {
+    content: '';
+    @apply absolute bottom-full left-0 right-0;
+    height: calc(var(--alto) * 0.9);
+  }
+  .calle strong svg {
+    @apply ml-1 inline-block h-[0.6em] w-[0.6em] align-baseline transition-transform duration-200;
+  }
+  .calle a:is(:hover, :focus-visible) strong {
+    @apply underline decoration-2 underline-offset-4;
+  }
+  .calle a:is(:hover, :focus-visible) svg {
+    @apply -translate-y-0.5 translate-x-0.5;
+  }
+  .pie {
+    @apply absolute bottom-0 left-4 flex items-center gap-1 text-sm transition-opacity duration-300 md:left-10;
+  }
+  .escenario .momento:not(.activo) .pie {
+    @apply opacity-0;
+  }
+  /* Una habilidad al lado de cada pieza. La altura la pone Historia.tsx. */
+  .pieza {
+    @apply absolute left-4 -translate-y-1/2 text-[0.9375rem] leading-snug;
+    width: 43%;
+  }
+  .pieza span {
+    @apply mt-0.5 block;
+  }
+  .escenario .momento[data-n='5'] .bajada {
+    @apply hidden md:block;
+  }
+  /* La vereda es la pieza más ancha. */
+  .escenario .pieza:first-child {
+    max-width: 38%;
+  }
+
+  .saltar {
+    @apply absolute left-4 top-3 z-10 -translate-y-24 rounded-xl bg-noche px-5 py-3 font-semibold text-white focus:translate-y-0;
+  }
+}
+
+/* Celulares bajos: sin las líneas de ayuda, para que el texto no pise el techo del local. */
+@media (max-aspect-ratio: 6/5) and (max-height: 700px) {
+  .nota:not(.activar) {
+    display: none;
+  }
+  .momento {
+    padding-top: 4rem;
+  }
+  .titular {
+    font-size: min(16.2vw, 7.2svh);
+  }
+  .bajada {
+    @apply mt-2 text-base leading-snug;
+  }
+  .pieza {
+    @apply text-sm leading-tight;
+  }
+  .pieza strong {
+    @apply text-base leading-tight;
+  }
+  .aparece .boton {
+    @apply mt-3 min-h-[2.75rem];
+  }
+}
+/* En los más bajos el pie caería arriba de la vereda. */
+@media (max-aspect-ratio: 6/5) and (max-height: 600px) {
+  .pie {
+    display: none;
+  }
+}
+/* Tablet parada. */
+@media (max-aspect-ratio: 6/5) and (min-width: 700px) {
+  .titular {
+    font-size: 6.8svh;
+  }
+  .titular-solo {
+    font-size: 10svh;
+  }
+  .pieza {
+    @apply left-10 text-xl;
+  }
+  .pieza strong {
+    @apply text-2xl;
+  }
+}
+
+/* Pantallas anchas: el texto va a la izquierda, sobre la pared vacía de la foto. */
+@media (min-aspect-ratio: 6/5) {
+  .momento {
+    @apply justify-center pb-6;
+  }
+  .titular {
+    font-size: min(6.1vw, 15svh);
+  }
+  .titular-solo {
+    font-size: min(8.2vw, 20svh);
+  }
+  .bajada {
+    @apply mt-5;
+    max-width: min(24ch, 30vw);
+    font-size: clamp(1.125rem, 1.45vw, 1.75rem);
+  }
+  .aparece .boton {
+    @apply mt-7;
+  }
+  /* La calle ocupa todo el ancho: el texto va arriba. */
+  .momento[data-n='4'] {
+    @apply justify-start;
+    padding-top: min(5.5rem, 11svh);
+  }
+  .momento[data-n='4'] .titular {
+    font-size: 11svh;
+  }
+  .momento[data-n='4'] .bajada {
+    @apply mt-1;
+    max-width: none;
+  }
+  .momento[data-n='5'] .titular {
+    font-size: min(5.4vw, 15svh);
+  }
+  .momento[data-n='5'] .bajada {
+    max-width: min(24ch, 24vw);
+  }
+  .pieza {
+    left: 72%;
+    width: 26%;
+    font-size: clamp(0.9375rem, 1.05vw, 1.25rem);
+  }
+  .pieza strong {
+    font-size: clamp(1.0625rem, 1.45vw, 1.75rem);
+  }
+  /* Una línea fina une la pieza con su nombre, como en un plano. */
+  .escenario .pieza::before {
+    content: '';
+    @apply absolute top-1/2 h-[1.5px] bg-current opacity-40;
+    right: calc(100% + 0.6rem);
+    width: var(--linea);
+  }
+  .quieta .momento[data-n='5'] .desarmado {
+    @apply absolute right-[8%] top-1/2 -translate-y-1/2;
+  }
+  .momento[data-n='6'] {
+    padding-bottom: 3.25rem; /* El lugar del pie. */
+  }
+  .rubros {
+    @apply mt-5 flex-col items-start;
+  }
+  .rubros button {
+    @apply min-h-0 py-[0.24em];
+    font-size: min(max(1.25rem, 1.9vw), 3.6svh, 2.25rem);
+  }
+}
+
+@media (min-aspect-ratio: 6/5) and (max-height: 680px) {
+  .nota:not(.activar) {
+    display: none;
+  }
+  /* Acá el techo del local llega hasta el menú: el idioma necesita fondo propio para leerse. */
+  .idioma {
+    @apply rounded-2xl bg-white/80 text-noche;
+  }
+  .momento[data-n='6'] .titular {
+    font-size: 11.5svh;
+  }
+  .momento[data-n='6'] .bajada {
+    @apply mt-3;
+    max-width: 36vw;
+  }
+  .momento[data-n='6'] .boton {
+    @apply mt-4;
+  }
+  .rubros {
+    @apply mt-4;
+  }
+  .rubros button {
+    @apply py-[0.12em];
+  }
+}
+
+/* Celular acostado. */
+@media (min-aspect-ratio: 6/5) and (max-height: 480px) {
+  .cabecera {
+    @apply h-14;
+  }
+  .momento {
+    @apply pb-3 pt-14;
+  }
+  .titular {
+    font-size: 12svh;
+  }
+  .bajada {
+    @apply mt-2 text-base leading-snug;
+    max-width: 34vw;
+  }
+  .aparece .boton {
+    @apply mt-3 min-h-[2.75rem];
+  }
+  .momento[data-n='4'] {
+    @apply pt-14;
+  }
+  .momento[data-n='4'] .titular {
+    font-size: 10svh;
+  }
+  .escenario .momento[data-n='4'] .bajada,
+  .calle:not(.de-cerca) span {
+    display: none;
+  }
+  .escenario .calle li {
+    @apply text-xs leading-tight;
+  }
+  .escenario .calle strong {
+    @apply whitespace-nowrap text-[0.8125rem];
+  }
+  .calle .foco strong {
+    transform: scale(1.25);
+  }
+  .calle .foco span {
+    transform: translateY(0.4em) scale(1.12);
+  }
+  .escenario .pieza {
+    @apply text-[0.8125rem] leading-tight;
+  }
+  .escenario .pieza strong {
+    @apply text-[0.9375rem] leading-tight;
+  }
+  .escenario .pieza span {
+    @apply mt-0;
+  }
+  .rubros {
+    @apply mt-1 flex-row;
+    max-width: 21rem;
+  }
+  .rubros button {
+    @apply min-h-[2.5rem] text-[0.9375rem];
+  }
+  .momento[data-n='6'] .bajada {
+    @apply mt-1;
+  }
+  .momento[data-n='6'] .boton {
+    @apply mt-2;
+  }
+  /* Arriba del video no hay lugar para la cruz: va al costado. */
+  .video {
+    width: min(94vw - 7rem, 160svh);
+  }
+  .video-cerrar {
+    @apply -right-14 top-0;
+  }
+}
+
+@media (min-aspect-ratio: 6/5) and (max-height: 480px) and (max-width: 700px) {
+  .escenario .pieza {
+    @apply text-xs;
+  }
+  .escenario .pieza strong {
+    @apply text-sm leading-none;
+  }
+  .pie {
+    display: none;
+  }
+}
+
+@keyframes sube {
+  from { transform: translateY(145%); }
+}
+@keyframes aparece {
+  from { opacity: 0; }
+}
+
+/* Lo pone Historia.tsx cuando el sistema pide menos movimiento y nadie activó la animación. */
+html[data-quieto] *,
+html[data-quieto] *::before,
+html[data-quieto] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  animation-delay: 0s !important;
 }
