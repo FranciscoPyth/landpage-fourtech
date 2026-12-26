@@ -3,6 +3,14 @@
 /** Cuadro en el que frena cada momento: cerrado, abierto, caja y noche con la persiana baja (baja en los últimos 40). */
 export const PARADAS = [0, 72, 176, 320];
 export const TOTAL_CUADROS = 321;
+/**
+ * La cámara entra a la caja y se aleja en dos tomas cada vez. De `desde` a `hasta` una mancha de pintura pasa de la que
+ * termina en `sale` a la que empieza en `entra`; los cuadros del medio (la unión) no se usan.
+ */
+export const CORTES = [
+  { desde: 108, sale: 124, entra: 132, hasta: 146 },
+  { desde: 196, sale: 208, entra: 224, hasta: 236 },
+];
 /** Momentos de la página: los cuatro de la película, la calle de clientes, el local desarmado y el rubro. */
 export const MOMENTOS = 7;
 
@@ -22,6 +30,23 @@ export function cuadroDe(t: number): number {
   const p = entre(t, 0, PARADAS.length - 1);
   const i = Math.min(Math.floor(p), PARADAS.length - 2);
   return PARADAS[i] + (PARADAS[i + 1] - PARADAS[i]) * (p - i);
+}
+
+/**
+ * Los cuadros que se ven en el momento `t`: uno solo, o el de afuera y el de adentro de la mancha. Cerca de la unión las
+ * tomas frenan y arrancan suave. Con `margen` incluye también el de la toma que está por entrar o recién salió.
+ */
+export function posiciones(t: number, margen = 0): number[] {
+  const pos = cuadroDe(t);
+  const c = CORTES.find(({ desde, hasta }) => pos > desde - margen && pos < hasta + margen);
+  if (!c) return [pos];
+  const largo = c.hasta - c.desde;
+  const u = entre((pos - c.desde) / largo, 0, 1);
+  const [antes, despues] = [c.sale - c.desde, c.hasta - c.entra];
+  return [
+    Math.min(pos, c.sale - antes * (1 - u) ** (largo / antes)),
+    Math.max(pos, c.entra + despues * u ** (largo / despues)),
+  ];
 }
 
 /** 0 = se ve el local entero, 1 = la cámara está en el mostrador. Son los mismos números con que hornear.py armó los cuadros. */
@@ -60,7 +85,7 @@ export function ordenDeCarga(salto: number): number[] {
     if (paso < salto) break;
     for (let i = 0; i < TOTAL_CUADROS; i += paso) vistos.add(i);
   }
-  return Array.from(vistos);
+  return Array.from(vistos).filter((i) => !CORTES.some((c) => i > c.sale && i < c.entra));
 }
 
 /** Cuadros que conviene tener decodificados: el actual primero, y más hacia donde va el scroll. */
@@ -74,10 +99,13 @@ export function ventana(pos: number, sentido: number, salto: number): number[] {
   return lista.filter((i) => i >= 0 && i < TOTAL_CUADROS);
 }
 
-/** Qué escena reemplaza a cuál, y cuánto avanzó el cambio. El día del local es una sola toma, sin cambios. */
+/** Qué escena reemplaza a cuál, y cuánto avanzó el cambio. Al entrar a la caja y al alejarse dura solo un rato. */
 export function cambioEn(t: number): [de: number, a: number, k: number] | null {
   const i = Math.min(Math.floor(t), MOMENTOS - 2);
-  return t > PARADAS.length - 1 ? [i, i + 1, t - i] : null;
+  if (t > PARADAS.length - 1) return [i, i + 1, t - i];
+  const pos = cuadroDe(t);
+  const n = CORTES.findIndex(({ desde, hasta }) => pos > desde && pos < hasta);
+  return n < 0 ? null : [n + 1, n + 2, suave((pos - CORTES[n].desde) / (CORTES[n].hasta - CORTES[n].desde))];
 }
 
 const esVertical = (w: number, h: number) => w / h < 1.2;
