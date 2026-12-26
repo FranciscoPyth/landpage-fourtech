@@ -1,4 +1,4 @@
-import { CORTES, PARADAS, PIEZAS, ajuste, cercania, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, ventana } from './recorrido';
+import { CORTES, PARADAS, PIEZAS, ajuste, cercania, lugarCalle, lugarDe, lugarVideo, mezclaDe, ordenDeCarga, piezasEn, posiciones, ventana } from './recorrido';
 import type { Lugar } from './recorrido';
 
 /** Fotos nítidas de cada momento, en el orden del día. */
@@ -9,6 +9,9 @@ export const FONDO = { calle: '#EBA21C', piezas: '#D9E8E1' };
 
 /** La escena de la película, entre las fotos y las otras escenas. */
 export const PELICULA = 'pelicula';
+
+/** Rubros con video de la gente atendiendo. El del lubricentro salió deforme: queda la foto hasta rehacerlo. */
+const CON_VIDEO = ['ferreteria', 'kiosco', 'resto', 'otro'];
 
 /** Sin mover la cámara. */
 const QUIETA = { k: 1, x: 0, y: 0 };
@@ -30,6 +33,8 @@ export class Pelicula {
   private pidiendo = new Set<number>();
   private fijas = new Map<string, ImageBitmap>();
   private bajando = new Map<string, Promise<unknown>>();
+  private videos = new Map<string, HTMLVideoElement>();
+  private recorte = document.createElement('canvas');
   private corte = new AbortController();
   private ctx: CanvasRenderingContext2D;
   private t = 0;
@@ -41,7 +46,7 @@ export class Pelicula {
   private h = 1;
   private piso = 1;
 
-  constructor(private canvas: HTMLCanvasElement, private tam: 'grande' | 'chico', private salto: number) {
+  constructor(private canvas: HTMLCanvasElement, private tam: 'grande' | 'chico', private salto: number, private conVideo = true) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
   }
 
@@ -104,8 +109,30 @@ export class Pelicula {
     // Las fotos del momento al que se va llegando tienen que estar antes de llegar.
     [Math.floor(t), Math.ceil(t)].forEach((i) => FIJAS[i] && void this.fija(FIJAS[i]));
     if (ola) [ola.de, ola.a].forEach((f) => void this.fija(f));
+    this.atender(!ola ? [] : ola.k < 1 ? [ola.de, ola.a] : [ola.a]);
     this.decodificar();
     this.pintar();
+  }
+
+  /** Pone en marcha los videos de los rubros que se están viendo y frena los demás. Sin video queda la foto. */
+  private atender(escenas: string[]) {
+    // Sin el aviso de cada cuadro habría que repintar todo el tiempo.
+    if (!this.conVideo || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) return;
+    this.videos.forEach((v, nombre) => escenas.includes(nombre) || v.pause());
+    for (const nombre of escenas.filter((e) => CON_VIDEO.includes(e))) {
+      let v = this.videos.get(nombre);
+      if (!v) {
+        v = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, src: `/local/rubros/${nombre}.mp4` });
+        this.videos.set(nombre, v);
+        const cuadro = () => {
+          if (this.corte.signal.aborted) return;
+          this.pintar();
+          v!.requestVideoFrameCallback(cuadro);
+        };
+        v.requestVideoFrameCallback(cuadro);
+      }
+      if (v.paused) v.play().catch(() => undefined); // Con la batería baja el iPhone no lo deja arrancar.
+    }
   }
 
   private decodificar() {
@@ -219,7 +246,24 @@ export class Pelicula {
   private foto(nombre: string, opacidad = 1, camara = QUIETA): boolean {
     const b = this.fijas.get(nombre);
     if (b) this.dibujar(b, nombre === 'caja' ? 1 : 0, opacidad, camara);
+    const v = this.videos.get(nombre);
+    if (b && v && v.readyState >= 2) this.animar(v, lugarVideo(lugarDe(this.w, this.piso, b.width, b.height, 0)));
     return !!b;
+  }
+
+  /** El video va con los bordes esfumados: cada navegador decodifica el color un poco distinto y se notaría el recuadro. */
+  private animar(v: HTMLVideoElement, l: Lugar) {
+    const { width, height } = Object.assign(this.recorte, { width: v.videoWidth, height: v.videoHeight });
+    const r = this.recorte.getContext('2d')!;
+    r.drawImage(v, 0, 0);
+    r.globalCompositeOperation = 'destination-in';
+    for (const [x, y] of [[width, 0], [0, height]]) {
+      const g = r.createLinearGradient(0, 0, x, y);
+      [0, 1, 1, 0].forEach((o, i) => g.addColorStop([0, 0.05, 0.95, 1][i], `rgba(0,0,0,${o})`));
+      r.fillStyle = g;
+      r.fillRect(0, 0, width, height);
+    }
+    this.ctx.drawImage(this.recorte, l.x, l.y, l.ancho, l.alto);
   }
 
   private dibujar(b: ImageBitmap, cerca: number, opacidad: number, { k, x, y }: ReturnType<typeof ajuste>) {
@@ -245,6 +289,11 @@ export class Pelicula {
 
   destruir() {
     this.corte.abort();
+    this.videos.forEach((v) => {
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    });
     this.listos.forEach((b) => b.close());
     this.listos.clear();
     this.fijas.forEach((b) => b.close());

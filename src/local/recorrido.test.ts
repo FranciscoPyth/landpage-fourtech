@@ -1,4 +1,4 @@
-import { CENTROS_CALLE, ajuste, camino, CORTES, MOMENTOS, PARADAS, PASEO_CALLE, PIEZAS, TOTAL_CUADROS, cambioEn, cercania, frenoPara, linkDemo, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, seguir, ventana } from './recorrido';
+import { CENTROS_CALLE, ajuste, camino, CORTES, MOMENTOS, PARADAS, PASEO_CALLE, PIEZAS, TOTAL_CUADROS, cambioEn, cercania, frenoPara, linkDemo, lugarCalle, lugarDe, lugarVideo, mezclaDe, ordenDeCarga, piezasEn, posiciones, proximoFreno, seguir, ventana } from './recorrido';
 
 describe('posiciones', () => {
   const PASO = 0.002;
@@ -294,19 +294,26 @@ describe('frenoPara', () => {
     expect(freno(0.62, 1, 0.5)).toBe(0.62);
     expect(freno(0.62, -1, 0.7)).toBe(0.62);
   });
-  it('con el dedo, si el envión se pasó de un freno, vuelve al más cercano en vez de saltearlo', () => {
-    const dedo = (valor: number, sentido: number, desde: number) => frenoPara(valor, sentido, desde, tramos, 0.03, true);
-    expect(dedo(0.36, 1, 0)).toBe(0.3);
-    expect(dedo(0.45, 1, 0)).toBe(0.5);
-    expect(dedo(0.24, -1, 0.7)).toBe(0.3);
-    // Si no llegó a pasar ninguno, una pasada corta alcanza para ir al siguiente.
-    expect(dedo(0.05, 1, 0)).toBe(0.3);
-    expect(dedo(0.36, 1, 0.3)).toBe(0.5);
-  });
   it('no se pasa de las puntas', () => {
     expect(freno(1, 1, 1)).toBe(1);
     expect(freno(0, -1, 0)).toBe(0);
     expect(freno(0.1, -1, 0.3)).toBe(0);
+  });
+});
+
+describe('proximoFreno', () => {
+  const frenos: [number, number][] = [[0, 0], [1, 1], [1.5, 1.5], [3, 4]];
+  it('da el que sigue para cada lado, nunca más de uno', () => {
+    expect([0, 1, 1.5].map((p) => proximoFreno(p, 1, frenos))).toEqual([1, 1.5, 3]);
+    expect([3, 1.5, 1].map((p) => proximoFreno(p, -1, frenos))).toEqual([1.5, 1, 0]);
+  });
+  it('un scroll que no cae en el píxel justo no cuenta como otro freno', () => {
+    expect(proximoFreno(0.996, 1, frenos)).toBe(1.5);
+    expect(proximoFreno(1.004, -1, frenos)).toBe(0);
+  });
+  it('en las puntas no hay más', () => {
+    expect(proximoFreno(0, -1, frenos)).toBeUndefined();
+    expect(proximoFreno(3.5, 1, frenos)).toBeUndefined();
   });
 });
 
@@ -359,5 +366,22 @@ describe('linkDemo', () => {
   it('sin rubro pide la demo igual', () => {
     expect(texto(linkDemo('es'))).toBe('Hola, vengo de 4tech.com.ar. Quiero una demo para mi negocio.');
     expect(texto(linkDemo('en'))).toBe('Hi, I found you at 4tech.com.ar. I would like a demo for my business.');
+  });
+});
+
+describe('lugarVideo', () => {
+  it('cae sobre la vidriera de la foto, en la compu y en el celular', () => {
+    const grande = lugarVideo({ x: 0, y: 0, ancho: 2560, alto: 1440 });
+    const chico = lugarVideo({ x: 0, y: 0, ancho: 1080, alto: 1920 });
+    // El recorte en la foto grande, y ese mismo pedazo del local en la del celular (0,6896 veces la grande, corrida -637,4 y 861,7).
+    [[grande, 1326, 720, 868, 630], [chico, 277, 1358.2, 598.5, 434.4]].forEach(([l, ...esperado]) => {
+      const { x, y, ancho, alto } = l as typeof grande;
+      [x, y, ancho, alto].forEach((v, i) => expect(Math.abs(v - (esperado[i] as number))).toBeLessThan(0.5));
+    });
+  });
+  it('sigue a la foto cuando se achica y se corre', () => {
+    const l = lugarVideo({ x: 10, y: -20, ancho: 1280, alto: 720 });
+    expect(l.x).toBeCloseTo(10 + 663, 0);
+    expect(l.y).toBeCloseTo(-20 + 360, 0);
   });
 });

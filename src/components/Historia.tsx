@@ -2,10 +2,11 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { contenido } from '../contenido/landing';
 import { useLanguage } from '../context/LanguageContext';
 import { ScrollTrigger, gsap, useGSAP } from '../gsap';
-import { FONDO, PELICULA, Pelicula } from '../local/pelicula';
+import { FIJAS, FONDO, PELICULA, Pelicula } from '../local/pelicula';
 import type { Ola } from '../local/pelicula';
 import { guardarMovimiento, ofreceQuieto, quiereQuieto } from '../local/movimiento';
-import { MOMENTOS, PASEO_CALLE, RUBROS, cambioEn, frenoPara, lugarCalle, piezasEn, seguir } from '../local/recorrido';
+import { escucharPasos } from '../local/pasos';
+import { MOMENTOS, PASEO_CALLE, RUBROS, cambioEn, frenoPara, lugarCalle, piezasEn, proximoFreno, seguir } from '../local/recorrido';
 import type { Rubro } from '../local/recorrido';
 import Calle from './Calle';
 import Equipo from './Equipo';
@@ -21,9 +22,8 @@ const COLOR: Record<Rubro, string> = { ferreteria: '#F0B71C', kiosco: '#E2573A',
 
 /** Largo del scroll, en pantallas: el paso de un momento al siguiente, lo que se recorre adentro de cada uno y la pausa para leer. */
 const PASOS = [1.15, 1.25, 1.7, 0.8, 1.15, 0.8];
-/** Una pasada de dedo avanza más que una muesca de la rueda: la calle es más larga, para no saltear negocios. */
 const DEDO = ScrollTrigger.isTouch === 1;
-const RECORRIDO = [0, 0, 0, 0, DEDO ? 4.6 : 2, 0, 0];
+const RECORRIDO = [0, 0, 0, 0, 2, 0, 0];
 const PAUSA = 0.08;
 const LARGO = [...PASOS, ...RECORRIDO].reduce((a, b) => a + b) + PAUSA * MOMENTOS;
 
@@ -51,7 +51,7 @@ const Historia: React.FC = () => {
       const vertical = window.innerWidth / window.innerHeight < 1.2;
       // Con el ahorro de datos activado se baja uno de cada cuatro cuadros.
       const ahorro = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-      const pelicula = new Pelicula(canvas, vertical ? 'chico' : 'grande', ahorro ? 4 : vertical ? 2 : 1);
+      const pelicula = new Pelicula(canvas, vertical ? 'chico' : 'grande', ahorro ? 4 : vertical ? 2 : 1, !ahorro);
       const momentos = gsap.utils.toArray<HTMLElement>('.momento', raiz.current);
       const estado = { t: 0, paseo: 0, arme: 0, luces: [1, 1, 1, 1, 1] };
       const calle = raiz.current!.querySelector<HTMLElement>('.calle')!;
@@ -197,11 +197,10 @@ const Historia: React.FC = () => {
         trigger: raiz.current,
         start: 'top top',
         end: 'bottom bottom',
-        // Al soltar el scroll la película termina el paso: nunca queda frenada a mitad de camino. La espera es más
-        // larga que el tiempo entre dos muescas de la rueda, para no pelearle a quien sigue girando.
-        snap: { snapTo: (v, st) => (reposo = frenoPara(v, st?.direction ?? 1, reposo, paradas, 0.1 / LARGO, DEDO)), directional: false, inertia: false, duration: { min: 0.3, max: 0.6 }, delay: 0.3, ease: 'none' },
+        // Al soltar la barra de scroll la película termina el paso: nunca queda frenada a mitad de camino.
+        snap: { snapTo: (v, st) => (reposo = frenoPara(v, st?.direction ?? 1, reposo, paradas, 0.1 / LARGO)), directional: false, inertia: false, duration: { min: 0.3, max: 0.6 }, delay: 0.3, ease: 'none' },
       });
-      // La rueda del mouse avanza de a saltos: la película los une a su ritmo. El dedo ya es continuo.
+      // El scroll salta de un freno a otro: la película los une a su ritmo.
       const suavidad = DEDO ? 0.25 : 0.45;
       let [pos, vel, prisa] = [st.progress * LARGO, 0, false];
       linea.time(pos);
@@ -216,6 +215,20 @@ const Historia: React.FC = () => {
         linea.time(pos);
       };
       gsap.ticker.add(avanzar);
+      // Hasta que la sección no llegó y no bajó su foto, el scroll espera. Si la foto no viene, no lo deja trabado.
+      let bajada = true;
+      const dejarDeEscuchar = escucharPasos(raiz.current!, {
+        libre: () => bajada && Math.abs(st.progress * LARGO - pos) < 0.02,
+        hay: (sentido) => proximoFreno(st.progress * LARGO, sentido, frenos) !== undefined,
+        dar: (sentido) => {
+          const a = proximoFreno(st.progress * LARGO, sentido, frenos)!;
+          const escena = [...FIJAS, 'calle', 'piezas', FOTO[elegido]][tramos.findIndex(([, b]) => a <= b)];
+          bajada = false;
+          void Promise.race([pelicula.fija(escena), new Promise((listo) => setTimeout(listo, 5000))]).then(() => { bajada = true; });
+          prisa = false;
+          window.scrollTo({ top: st.start + ((st.end - st.start) * a) / LARGO, behavior: 'instant' as ScrollBehavior });
+        },
+      });
       irA.current = (n, negocio) => {
         const [desde, hasta] = puntos[n];
         if (negocio === undefined && Math.round(estado.t) === n) return;
@@ -226,6 +239,7 @@ const Historia: React.FC = () => {
 
       return () => {
         gsap.ticker.remove(avanzar);
+        dejarDeEscuchar();
         o.disconnect();
         turno.kill();
         canvas.removeEventListener('click', tocar);
