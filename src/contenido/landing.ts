@@ -8,8 +8,9 @@ export interface Contenido {
   ver: string;
   cerrar: string;
   deslizar: string;
-  /** Solo aparece si el sistema tiene apagadas las animaciones. */
+  /** Solo aparecen si el sistema tiene apagadas las animaciones. */
   activar: string;
+  aquietar: string;
   /** Los negocios de la calle, en el orden de la foto. */
   calle: { titulo: string[]; bajada: string; abre: string; clientes: { nombre: string; linea: string; web?: string }[] };
   /** Las habilidades, de la vereda al techo: una por pieza del local. */
@@ -38,6 +39,7 @@ const es: Contenido = {
   cerrar: 'Cerrar video',
   deslizar: 'Deslizá para abrir la persiana',
   activar: 'Ver con animación',
+  aquietar: 'Ver sin animación',
   calle: {
     titulo: ['Ya abrieron.'],
     bajada: 'Marcas y productos que funcionan con sistemas nuestros.',
@@ -88,6 +90,7 @@ const en: Contenido = {
   cerrar: 'Close video',
   deslizar: 'Scroll to lift the shutter',
   activar: 'View with animation',
+  aquietar: 'View without animation',
   calle: {
     titulo: ['Already open.'],
     bajada: 'Brands and products that run on our systems.',
@@ -116,10 +119,10 @@ const en: Contenido = {
     titulo: ['Which one', 'is yours?'],
     elegir: 'Choose your trade',
     opciones: {
-      ferreteria: { nombre: 'Hardware store', linea: 'Sell by unit, metre, kilo or box.', negocio: 'my hardware store', boton: 'Get a demo for my store' },
-      kiosco: { nombre: 'Corner shop', linea: 'Sales, store credit and cash from your phone.', negocio: 'my corner shop', boton: 'Get a demo for my shop' },
-      lubricentro: { nombre: 'Auto service', linea: 'Orders by licence plate and electronic invoicing.', negocio: 'my auto service shop', boton: 'Get a demo for my workshop' },
-      resto: { nombre: 'Restaurant', linea: 'Orders straight to the kitchen and split bills.', negocio: 'my restaurant', boton: 'Get a demo for my restaurant' },
+      ferreteria: { nombre: 'Hardware', linea: 'Sell by unit, metre, kilo or box.', negocio: 'my hardware store', boton: 'Get a demo for my store' },
+      kiosco: { nombre: 'Kiosk', linea: 'Sales, store credit and cash from your phone.', negocio: 'my corner shop', boton: 'Get a demo for my shop' },
+      lubricentro: { nombre: 'Garage', linea: 'Orders by licence plate and electronic invoicing.', negocio: 'my auto service shop', boton: 'Get a demo for my workshop' },
+      resto: { nombre: 'Food', linea: 'Orders straight to the kitchen and split bills.', negocio: 'my restaurant', boton: 'Get a demo for my restaurant' },
       otro: { nombre: 'Other', linea: 'Tell us what you do and we’ll build it from scratch.', negocio: 'my business, which is a different trade', boton: 'Tell us about your business' },
     },
   },

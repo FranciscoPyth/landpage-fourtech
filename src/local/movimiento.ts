@@ -1,20 +1,24 @@
 const CLAVE = 'fourtech-animacion';
 
-/** El sistema pide menos movimiento y la persona no activó la animación desde la página. */
+/**
+ * La página arranca animada para todos: muchas computadoras de negocios tienen las animaciones apagadas sin que
+ * nadie lo haya pedido. Queda quieta solo si la persona lo eligió acá.
+ */
 export function quiereQuieto(): boolean {
-  let activada = false;
   try {
-    activada = localStorage.getItem(CLAVE) === 'si';
+    return localStorage.getItem(CLAVE) === 'no';
   } catch {
-    // Navegador sin almacenamiento: vale lo que diga el sistema.
+    return false; // Navegador sin almacenamiento.
   }
-  return !activada && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function activarMovimiento(): void {
+/** A quien apagó las animaciones del sistema (a veces porque marean) se le ofrece verla quieta. */
+export const ofreceQuieto = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function guardarMovimiento(animada: boolean): void {
   try {
-    localStorage.setItem(CLAVE, 'si');
+    localStorage.setItem(CLAVE, animada ? 'si' : 'no');
   } catch {
-    // Se activa igual en esta visita, pero no se recuerda.
+    // Vale para esta visita, pero no se recuerda.
   }
 }
