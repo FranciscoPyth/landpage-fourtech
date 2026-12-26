@@ -1,32 +1,21 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: [
-    "./src/**/*.{js,jsx,ts,tsx}",
-  ],
+  content: ['./src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Instrument Sans Variable"', 'system-ui', 'sans-serif'],
+        display: ['"Anybody Variable"', '"Instrument Sans Variable"', 'sans-serif'],
+      },
+      // Paleta del manual de marca (carpeta identidad)
       colors: {
-        'brand-dark': '#172B36',
-        'brand-teal': '#114C5A',
-        'brand-orange': '#FF9932',
+        noche: '#172B36',
+        petroleo: '#114C5A',
+        naranja: '#FF9932',
+        amarillo: '#FFC803',
+        menta: '#D9E8E1',
       },
-      animation: {
-        'fade-in': 'fadeIn 0.3s ease-out forwards',
-        'blob': 'blob 10s infinite',
-      },
-      keyframes: {
-        fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
-        },
-        blob: {
-          '0%': { transform: 'translate(0px, 0px) scale(1)' },
-          '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
-          '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
-          '100%': { transform: 'translate(0px, 0px) scale(1)' },
-        }
-      }
     },
   },
   plugins: [],
-}
+};
