@@ -1,4 +1,4 @@
-import { PARADAS, PIEZAS, cercania, cuadroDe, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, ventana } from './recorrido';
+import { CORTES, PARADAS, PIEZAS, cercania, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, ventana } from './recorrido';
 import type { Lugar } from './recorrido';
 
 /** Fotos nítidas de cada momento, en el orden del día. */
@@ -106,13 +106,15 @@ export class Pelicula {
   }
 
   private decodificar() {
+    const cerca = () => posiciones(this.t, 14);
+    const centros = cerca();
     this.listos.forEach((b, i) => {
-      if (Math.abs(i - cuadroDe(this.t)) > 12 * this.salto) {
+      if (centros.every((c) => Math.abs(i - c) > 12 * this.salto)) {
         b.close();
         this.listos.delete(i);
       }
     });
-    for (const i of ventana(cuadroDe(this.t), this.sentido, this.salto)) {
+    for (const i of centros.flatMap((c) => ventana(c, this.sentido, this.salto))) {
       const blob = this.bajados[i];
       if (!blob || this.listos.has(i) || this.pidiendo.has(i)) continue;
       if (this.pidiendo.size >= 5) break;
@@ -121,7 +123,7 @@ export class Pelicula {
         .then((b) => {
           if (this.corte.signal.aborted) return b.close();
           this.listos.set(i, b);
-          if (Math.abs(i - cuadroDe(this.t)) <= 2 * this.salto) this.pintar();
+          if (cerca().some((c) => Math.abs(i - c) <= 2 * this.salto)) this.pintar();
         })
         .catch(() => {
           this.bajados[i] = undefined;
@@ -135,10 +137,11 @@ export class Pelicula {
 
   pintar() {
     const { ctx, ola } = this;
+    const [afuera, adentro = afuera] = posiciones(this.t);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (!ola) return void (this.cuadro() || this.foto(FIJAS[Math.min(Math.round(this.t), 3)]) || this.foto(FIJAS[0]));
-    if (ola.k >= 1 && this.escena(ola.a)) return;
-    this.escena(ola.de);
+    if (!ola) return void (this.cuadro(afuera) || this.foto(FIJAS[Math.min(Math.round(this.t), 3)]) || this.foto(FIJAS[0]));
+    if (ola.k >= 1 && this.escena(ola.a, adentro)) return;
+    this.escena(ola.de, afuera);
     if (ola.k <= 0) return;
     const lejos = Math.hypot(Math.max(ola.x, this.w - ola.x), Math.max(ola.y, this.h - ola.y)) * 1.25;
     // Primero llega el color y, un poco después, el local nuevo.
@@ -147,12 +150,11 @@ export class Pelicula {
     ctx.fillStyle = ola.color;
     ctx.fillRect(0, 0, this.w, this.h);
     ctx.clip(borde(ola.x, ola.y, lejos * Math.max(0, ola.k * 1.16 - 0.16), ola.k + 0.4));
-    this.escena(ola.a);
+    this.escena(ola.a, adentro);
     ctx.restore();
   }
 
-  private cuadro(): boolean {
-    const pos = cuadroDe(this.t);
+  private cuadro(pos: number): boolean {
     // Al frenar, la foto nítida entra en el último cuadro y medio.
     const m = Math.min(Math.round(this.t), PARADAS.length - 1);
     const falta = Math.abs(pos - PARADAS[m]) / (1.5 * this.salto);
@@ -160,10 +162,11 @@ export class Pelicula {
     const partes = mezclaDe(pos, this.salto);
     let dibujar = partes.filter(([i]) => this.listos.has(i));
     if (dibujar.length < partes.length) {
-      // Todavía no están los dos: va entero el más cercano que haya.
+      // Todavía no están los dos: va entero el más cercano que haya de la misma toma.
+      const toma = (i: number) => CORTES.filter((c) => i >= c.entra).length;
       let mejor = -1;
       this.listos.forEach((_, i) => {
-        if (mejor < 0 || Math.abs(i - pos) < Math.abs(mejor - pos)) mejor = i;
+        if (toma(i) === toma(pos) && (mejor < 0 || Math.abs(i - pos) < Math.abs(mejor - pos))) mejor = i;
       });
       dibujar = mejor < 0 ? [] : [[mejor, 1]];
     }
@@ -173,8 +176,8 @@ export class Pelicula {
     return (falta < 1 && this.foto(FIJAS[m], dibujar.length ? 1 - falta : 1)) || dibujar.length > 0;
   }
 
-  private escena(nombre: string): boolean {
-    if (nombre === PELICULA) return this.cuadro();
+  private escena(nombre: string, pos: number): boolean {
+    if (nombre === PELICULA) return this.cuadro(pos);
     if (nombre !== 'calle' && nombre !== 'piezas') return this.foto(nombre);
     const { ctx, w, h, piso, avance } = this;
     const partes = nombre === 'calle' ? [{ nombre, ...lugarCalle(w, piso, avance.paseo) }] : piezasEn(w, piso, avance.arme);
