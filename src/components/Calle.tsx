@@ -3,6 +3,9 @@ import { contenido } from '../contenido/landing';
 import { useLanguage } from '../context/LanguageContext';
 import { CENTROS_CALLE } from '../local/recorrido';
 
+/** La pantalla de cada sistema, en el orden de la calle. Un bloque entero de cada uno, con datos de ejemplo. */
+const PANTALLAS = ['cloro', 'drive', 'mesaya', 'cuocere', 'kioscoia', 'consultores'];
+
 /** El nombre y el sistema de cada negocio, debajo de su local. La foto la dibuja la película; sin película, va acá. */
 const Calle: React.FC<{ quieta: boolean }> = ({ quieta }) => {
   const { language } = useLanguage();
@@ -11,6 +14,7 @@ const Calle: React.FC<{ quieta: boolean }> = ({ quieta }) => {
     <ul className="calle">
       {t.clientes.map((c, i) => (
         <li key={c.nombre} style={{ left: `${CENTROS_CALLE[i] * 100}%` }}>
+          <img className="pantalla" src={`/local/pantallas/${PANTALLAS[i]}.avif`} alt={`${t.pantalla} ${c.nombre}`} width={640} height={900} loading="lazy" />
           {c.web ? (
             // Todo el local es el enlace, no solo el nombre.
             <a href={c.web} target="_blank" rel="noopener noreferrer" aria-label={`${c.nombre}: ${c.linea} (${t.abre})`}>

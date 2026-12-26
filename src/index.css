@@ -193,11 +193,12 @@
   .calle-quieta > div {
     @apply w-max;
   }
-  .calle-quieta img {
+  .calle-quieta > div > img {
     @apply h-[52svh] w-auto max-w-none;
   }
   .calle-quieta .calle {
-    @apply relative h-24;
+    @apply relative;
+    height: calc(8rem + 42svh);
   }
   .quieta .pieza {
     @apply static mb-4 w-auto translate-y-0;
@@ -246,6 +247,39 @@
     content: '';
     @apply absolute bottom-full left-0 right-0;
     height: calc(var(--alto) * 0.9);
+  }
+  /* El sistema de cada negocio, en una pantalla que sube al lado del local cuando está en foco. */
+  .pantalla {
+    @apply pointer-events-none absolute bottom-full max-w-none border-solid border-noche bg-noche;
+    border-width: calc(var(--alto) * 0.008);
+    border-radius: calc(var(--alto) * 0.032);
+    right: 0;
+    height: calc(var(--alto) * 0.55);
+    width: auto;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 18px 34px rgb(60 35 0 / 0.38);
+    transform-origin: 50% 100%;
+  }
+  .calle li.foco {
+    z-index: 1;
+  }
+  .escenario .calle li:not(.foco) .pantalla {
+    opacity: 0;
+    transform: translateY(18%) scale(0.86);
+  }
+  .escenario .pantalla {
+    transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15), opacity 0.25s;
+  }
+  /* Sin animación se ven los seis a la vez: cada pantalla va debajo de su nombre y no tapa el local. */
+  .calle-quieta .calle {
+    --alto: 52svh;
+  }
+  .calle-quieta .calle li {
+    @apply flex flex-col items-center;
+  }
+  .calle-quieta .pantalla {
+    @apply static order-1 mb-0 mt-4;
+    height: 40svh;
   }
   .calle strong svg {
     @apply ml-1 inline-block h-[0.6em] w-[0.6em] align-baseline transition-transform duration-200;
@@ -391,6 +425,17 @@
 
 /* Pantallas anchas: el texto va a la izquierda, sobre la pared vacía de la foto. */
 @media (min-aspect-ratio: 6/5) {
+  /* Con lugar a los costados, la pantalla va al lado y no tapa a la gente del local. */
+  .pantalla {
+    left: 84%;
+    right: auto;
+    height: calc(var(--alto) * 0.68);
+  }
+  /* El último queda contra el borde de la ventana: el suyo va del otro lado. */
+  .calle li:last-child .pantalla {
+    left: auto;
+    right: 84%;
+  }
   .momento {
     @apply justify-center pb-6;
   }

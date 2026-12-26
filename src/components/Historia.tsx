@@ -15,7 +15,7 @@ import Pie from './Pie';
 import Rubros from './Rubros';
 import VerDemo from './VerDemo';
 
-const FOTO: Record<Rubro, string> = { ferreteria: 'ferreteria', kiosco: 'kiosco', lubricentro: 'lubricentro', resto: 'resto', otro: 'cerrado' };
+const FOTO: Record<Rubro, string> = { ferreteria: 'ferreteria', kiosco: 'kiosco', lubricentro: 'lubricentro', resto: 'resto', otro: 'otro' };
 /** Color de pared de cada foto: llega antes que el local, como una ola. */
 const COLOR: Record<Rubro, string> = { ferreteria: '#F0B71C', kiosco: '#E2573A', lubricentro: '#62A4C6', resto: '#72A757', otro: '#E88A3C' };
 
