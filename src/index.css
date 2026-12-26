@@ -19,7 +19,7 @@
     --boton-tinta: theme('colors.noche');
   }
   body {
-    @apply font-sans antialiased bg-white text-noche;
+    @apply font-sans antialiased text-noche;
     font-synthesis: none;
   }
   ::selection {
@@ -39,17 +39,19 @@
     transition: color 0.25s;
   }
 
-  /* Todo pasa en una sola pantalla que queda fija mientras se desliza. */
+  /* Todo pasa en una sola pantalla que queda fija mientras se desliza. La calle es más ancha que la pantalla. */
+  .historia {
+    overflow: clip;
+  }
   .escenario {
     @apply sticky top-0 h-[100svh] bg-naranja;
-    /* La calle es más ancha que la pantalla. Abajo no se recorta: el canvas llega hasta atrás de la barra del celular. */
-    overflow-x: clip;
   }
   .escenario canvas {
     @apply absolute inset-x-0 w-full;
     /* Un pixel de más arriba: el scroll con decimales dejaba ver una línea blanca. */
     top: -1px;
-    height: calc(100lvh + 2px);
+    /* Cuando se esconde la barra del celular la pantalla crece, y en Chrome de iPhone lvh no lo cuenta: sobra a propósito. */
+    height: calc(100lvh + 10rem);
     opacity: 0;
     transition: opacity 0.35s;
   }
@@ -281,32 +283,89 @@
   }
 }
 
-/* Celulares bajos: sin las líneas de ayuda, para que el texto no pise el techo del local. */
-@media (max-aspect-ratio: 6/5) and (max-height: 700px) {
-  .nota:not(.activar) {
+/* Celular: el texto usa todo el ancho y el local queda en el medio de lo que sobra. */
+@media (max-aspect-ratio: 6/5) {
+  .momento {
+    padding-top: 4.75rem;
+  }
+  /* Los títulos de varias palabras entran justo en uno o dos renglones, de margen a margen. */
+  .escenario .momento:not([data-n='4']) .titular:not(.titular-solo) {
+    font-size: min(calc((100vw - 2rem) / var(--ancho, 7.8)), 7.4svh);
+    white-space: nowrap;
+  }
+  .escenario .momento[data-n='5'] .titular {
+    --ancho: 8.5;
+  }
+  .escenario .momento[data-n='6'] .titular {
+    --ancho: 7.2;
+  }
+  html[lang='en'] .escenario .momento[data-n='6'] .titular {
+    --ancho: 8.7;
+  }
+  .escenario .momento[data-n='0'] .linea + .linea,
+  .escenario .momento:is([data-n='5'], [data-n='6']) .linea {
+    @apply inline-block align-top;
+    margin-right: 0.22em;
+  }
+  .escenario .momento .linea:last-child {
+    margin-right: 0;
+  }
+  .escenario .aparece {
+    @apply relative flex-1;
+  }
+  .escenario .aparece .boton {
+    @apply w-full;
+  }
+  .escenario .nota {
+    @apply absolute inset-x-0 bottom-5 mt-0 text-center;
+  }
+  .rubros {
+    @apply justify-between;
+    margin-right: -0.4rem;
+  }
+  .pie {
+    @apply left-0 right-0 justify-center;
+  }
+  /* Una pieza iluminada por vez, con su texto grande abajo. */
+  .escenario .momento[data-n='5'] .bajada {
     display: none;
   }
+  .escenario .pieza {
+    @apply inset-x-4 bottom-5 w-auto max-w-none translate-y-0 text-lg font-medium leading-snug;
+    top: auto !important; /* La altura de cada pieza la pone Historia.tsx, para la versión ancha. */
+    height: 4.75rem;
+  }
+  .escenario .pieza:first-child {
+    max-width: none;
+  }
+  .escenario .pieza strong {
+    @apply font-display text-[1.875rem] font-extrabold leading-none;
+    font-stretch: 78%;
+    letter-spacing: -0.02em;
+  }
+  .escenario .pieza span {
+    @apply mt-1.5;
+  }
+  .escenario .pieza > * {
+    transition: opacity 0.35s, transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .escenario .pieza:not(.foco) > * {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+}
+/* Los más bajos: menos aire, y sin lo que caería arriba de la vereda. */
+@media (max-aspect-ratio: 6/5) and (max-height: 600px) {
   .momento {
     padding-top: 4rem;
   }
-  .titular {
-    font-size: min(16.2vw, 7.2svh);
-  }
   .bajada {
-    @apply mt-2 text-base leading-snug;
-  }
-  .pieza {
-    @apply text-sm leading-tight;
-  }
-  .pieza strong {
-    @apply text-base leading-tight;
+    @apply mt-1.5 text-base leading-snug;
   }
   .aparece .boton {
-    @apply mt-3 min-h-[2.75rem];
+    @apply mt-2.5 min-h-[2.75rem];
   }
-}
-/* En los más bajos el pie caería arriba de la vereda. */
-@media (max-aspect-ratio: 6/5) and (max-height: 600px) {
+  .escenario .nota,
   .pie {
     display: none;
   }
@@ -319,11 +378,14 @@
   .titular-solo {
     font-size: 10svh;
   }
-  .pieza {
-    @apply left-10 text-xl;
+  .escenario .aparece .boton {
+    @apply w-auto;
   }
-  .pieza strong {
-    @apply text-2xl;
+  .rubros {
+    @apply justify-start;
+  }
+  .escenario .pieza {
+    @apply inset-x-10;
   }
 }
 
@@ -510,7 +572,7 @@
   from { opacity: 0; }
 }
 
-/* Lo pone Historia.tsx cuando el sistema pide menos movimiento y nadie activó la animación. */
+/* Lo pone Historia.tsx cuando la persona eligió verla sin animación o el navegador no puede con la película. */
 html[data-quieto] *,
 html[data-quieto] *::before,
 html[data-quieto] *::after {

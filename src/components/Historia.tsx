@@ -2,9 +2,9 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { contenido } from '../contenido/landing';
 import { useLanguage } from '../context/LanguageContext';
 import { ScrollTrigger, gsap, useGSAP } from '../gsap';
-import { FONDO, Pelicula, TOMAS } from '../local/pelicula';
+import { FONDO, PELICULA, Pelicula } from '../local/pelicula';
 import type { Ola } from '../local/pelicula';
-import { activarMovimiento, quiereQuieto } from '../local/movimiento';
+import { guardarMovimiento, ofreceQuieto, quiereQuieto } from '../local/movimiento';
 import { MOMENTOS, PASEO_CALLE, RUBROS, cambioEn, frenoPara, lugarCalle, piezasEn, seguir } from '../local/recorrido';
 import type { Rubro } from '../local/recorrido';
 import Calle from './Calle';
@@ -20,7 +20,7 @@ const FOTO: Record<Rubro, string> = { ferreteria: 'ferreteria', kiosco: 'kiosco'
 const COLOR: Record<Rubro, string> = { ferreteria: '#F0B71C', kiosco: '#E2573A', lubricentro: '#62A4C6', resto: '#72A757', otro: '#E88A3C' };
 
 /** Largo del scroll, en pantallas: el paso de un momento al siguiente, lo que se recorre adentro de cada uno y la pausa para leer. */
-const PASOS = [1.15, 1.25, 1.15, 0.8, 1.15, 0.8];
+const PASOS = [1.15, 1.25, 1.7, 0.8, 1.15, 0.8];
 /** Una pasada de dedo avanza más que una muesca de la rueda: la calle es más larga, para no saltear negocios. */
 const DEDO = ScrollTrigger.isTouch === 1;
 const RECORRIDO = [0, 0, 0, 0, DEDO ? 4.6 : 2, 0, 0];
@@ -53,7 +53,7 @@ const Historia: React.FC = () => {
       const ahorro = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
       const pelicula = new Pelicula(canvas, vertical ? 'chico' : 'grande', ahorro ? 4 : vertical ? 2 : 1);
       const momentos = gsap.utils.toArray<HTMLElement>('.momento', raiz.current);
-      const estado = { t: 0, paseo: 0, arme: 0 };
+      const estado = { t: 0, paseo: 0, arme: 0, luces: [1, 1, 1, 1, 1] };
       const calle = raiz.current!.querySelector<HTMLElement>('.calle')!;
       const negocios = gsap.utils.toArray<HTMLElement>('li', calle);
       const piezas = gsap.utils.toArray<HTMLElement>('.pieza', raiz.current);
@@ -61,16 +61,39 @@ const Historia: React.FC = () => {
       let ola: Ola | null = null;
       let ultimo = -1;
 
+      // En el celular no entran los cinco textos: se ilumina una pieza por vez, sola, hasta que la persona toca una.
+      let pieza = -1;
+      const iluminar = (n: number) => {
+        pieza = n;
+        piezas.forEach((e, i) => e.classList.toggle('foco', i === n));
+        gsap.to(estado.luces, { ...Object.fromEntries(piezas.map((_, i) => [i, i === n ? 1 : 0.5])), duration: 0.5, ease: 'power2.out', overwrite: true, onUpdate: pintar });
+        if (!elegida) turno.restart(true);
+      };
+      let elegida = false;
+      const turno = gsap.delayedCall(2.6, () => iluminar((pieza + 1) % piezas.length)).pause();
+      const tocar = (e: MouseEvent) => {
+        if (!vertical || Math.round(estado.t) !== 5) return;
+        const y = e.clientY - canvas.getBoundingClientRect().top;
+        const cual = piezasEn(caja.clientWidth, caja.clientHeight, 1).findIndex((p) => y >= p.y && y <= p.y + p.alto);
+        if (cual < 0) return;
+        elegida = true;
+        turno.pause();
+        iluminar(cual);
+      };
+      canvas.addEventListener('click', tocar);
+
       const pintar = () => {
         const { t: ahora } = estado;
         const w = caja.clientWidth;
         const h = caja.clientHeight;
         if (ahora < MOMENTOS - 1) ola = null;
-        const escenas = [TOMAS[0], ...TOMAS, 'calle', 'piezas', FOTO[elegido]];
-        const colores = ['', '', '#12444A', '#172B36', FONDO.calle, FONDO.piezas, COLOR[elegido]];
+        const escenas = [PELICULA, PELICULA, PELICULA, PELICULA, 'calle', 'piezas', FOTO[elegido]];
+        const colores = ['#E88A3C', '#E9AC12', '#12444A', '#172B36', FONDO.calle, FONDO.piezas, COLOR[elegido]];
         const cambio = cambioEn(ahora);
-        const llegada: Ola | null = cambio && { de: escenas[cambio[0]], a: escenas[cambio[1]], color: colores[cambio[1]], x: w * (vertical || cambio[0] > 3 ? 0.5 : 0.64), y: h * (vertical || cambio[0] > 2 ? 0.72 : 0.58), k: cambio[2] };
-        pelicula.mostrar(ahora, ola ?? llegada, estado);
+        const llegada: Ola | null = cambio && { de: escenas[cambio[0]], a: escenas[cambio[1]], color: colores[cambio[1]], x: w * (vertical || cambio[0] > 3 ? 0.5 : 0.64), y: h * 0.72, k: cambio[2] };
+        // Al llegar y al irse, el local está entero: todas las piezas con la misma luz.
+        const quieto = Math.max(0, 1 - Math.abs(ahora - 5) * 6);
+        pelicula.mostrar(ahora, ola ?? llegada, { ...estado, luces: estado.luces.map((l) => 1 - (1 - l) * quieto) });
         if (ahora > 3 && ahora < 5) {
           // Los nombres van pegados a lo que se dibuja en el canvas; el del negocio en foco se agranda.
           const l = lugarCalle(w, h, estado.paseo);
@@ -84,8 +107,14 @@ const Historia: React.FC = () => {
         if (ahora > 1) ['calle', 'piezas'].forEach((e) => void pelicula.fija(e));
         if (ahora > 3) RUBROS.forEach((r) => void pelicula.fija(FOTO[r]));
         const m = Math.round(ahora);
-        if (m !== ultimo) momentos.forEach((e, i) => e.classList.toggle('activo', i === m));
-        ultimo = m;
+        if (m !== ultimo) {
+          ultimo = m;
+          momentos.forEach((e, i) => e.classList.toggle('activo', i === m));
+          // Lo que asome al estirar la página tiene el color de la escena.
+          document.documentElement.style.backgroundColor = colores[m];
+          if (vertical && m === 5) iluminar(Math.max(pieza, 0));
+          else turno.pause();
+        }
         document.documentElement.dataset.luz = ahora > 1.5 && ahora < 3.6 ? 'noche' : 'dia';
       };
 
@@ -198,7 +227,10 @@ const Historia: React.FC = () => {
       return () => {
         gsap.ticker.remove(avanzar);
         o.disconnect();
+        turno.kill();
+        canvas.removeEventListener('click', tocar);
         pelicula.destruir();
+        document.documentElement.style.backgroundColor = '';
         delete document.documentElement.dataset.luz;
       };
     },
@@ -224,17 +256,17 @@ const Historia: React.FC = () => {
           {n === 0 && (
             <>
               <VerDemo />
-              {!quieta && <p className="nota">{t.deslizar}</p>}
-              {quieta && !sinPelicula && (
+              {!quieta && !ofreceQuieto() && <p className="nota">{t.deslizar}</p>}
+              {!sinPelicula && (quieta || ofreceQuieto()) && (
                 <button
                   type="button"
                   className="nota activar"
                   onClick={() => {
-                    activarMovimiento();
-                    setQuieta(false);
+                    guardarMovimiento(quieta);
+                    setQuieta(!quieta);
                   }}
                 >
-                  {t.activar}
+                  {quieta ? t.activar : t.aquietar}
                 </button>
               )}
             </>
@@ -258,7 +290,7 @@ const Historia: React.FC = () => {
     );
   }
   return (
-    <div ref={raiz} style={{ height: `${(LARGO + 1) * 100}svh` }} onFocus={alEnfocar}>
+    <div ref={raiz} className="historia" style={{ height: `${(LARGO + 1) * 100}svh` }} onFocus={alEnfocar}>
       <div className="escenario">
         <Foto nombre="cerrado" />
         <canvas ref={lienzo} aria-hidden="true" />

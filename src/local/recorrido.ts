@@ -1,8 +1,8 @@
 /** Lógica de la película del local: qué cuadro va con cada momento del día y dónde se dibuja. */
 
-/** Cuadro en el que frena cada momento: cerrado, abierto, caja y noche. */
-export const PARADAS = [0, 72, 176, 264];
-export const TOTAL_CUADROS = 265;
+/** Cuadro en el que frena cada momento: cerrado, abierto, caja y noche con la persiana baja (baja en los últimos 40). */
+export const PARADAS = [0, 72, 176, 320];
+export const TOTAL_CUADROS = 321;
 /** Momentos de la página: los cuatro de la película, la calle de clientes, el local desarmado y el rubro. */
 export const MOMENTOS = 7;
 
@@ -17,54 +17,37 @@ const suave = (v: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/**
- * Las tres tomas: el local de día, la caja y el local de noche. Los cuadros los arma hornear.py, uno atrás del otro.
- * `entre` son los momentos en los que se ve cada una; donde se pisan, una ola pasa de la anterior a la siguiente.
- */
-const TOMAS = [
-  { cuadros: [0, 123], entre: [0, 1.82], en: (t: number) => (t <= 1 ? 72 * t : 72 + 51 * entre((t - 1) / 0.82, 0, 1) ** 1.35) },
-  { cuadros: [124, 200], entre: [1.36, 2.7], en: (t: number) => (t <= 2 ? 124 + 32 * suave((t - 1.3) / 0.62) + 20 * entre((t - 1.62) / 0.38, 0, 1) : 176 + 24 * suave((t - 2) / 0.7)) },
-  { cuadros: [201, 264], entre: [2.16, 3], en: (t: number) => 201 + 63 * (1 - (1 - entre((t - 2.12) / 0.88, 0, 1)) ** 1.8) },
-];
-
-/** Qué toma se ve en el momento `t`, cuando se ve una sola. */
-export const tomaEn = (t: number): number => (t < 1.6 ? 0 : t < 2.45 ? 1 : 2);
-
-/** Las tomas que hacen falta en el momento `t`. La que entra se prepara un poco antes. */
-export function tomasCerca(t: number): number[] {
-  const p = entre(t, 0, 3);
-  return TOMAS.map((_, i) => i).filter((i) => p >= TOMAS[i].entre[0] - 0.15 && p <= TOMAS[i].entre[1]);
+/** Cuadro de la película en el momento `t` (puede ser intermedio). Es una sola toma; el ritmo ya viene en los cuadros. */
+export function cuadroDe(t: number): number {
+  const p = entre(t, 0, PARADAS.length - 1);
+  const i = Math.min(Math.floor(p), PARADAS.length - 2);
+  return PARADAS[i] + (PARADAS[i + 1] - PARADAS[i]) * (p - i);
 }
 
-/** Cuadro de una toma en el momento `t` (puede ser intermedio). Antes y después se queda en la punta. */
-export function cuadroDe(toma: number, t: number): number {
-  const { cuadros, en } = TOMAS[toma];
-  return entre(en(t), cuadros[0], cuadros[1]);
-}
-
-/** 0 = se ve el local entero, 1 = la cámara está en el mostrador. Son los mismos números con que se armaron los cuadros. */
-export function cercania(toma: number, t: number): number {
-  if (toma === 1) return 1;
-  const c = cuadroDe(toma, t);
-  return toma ? 1 - suave((c - 241) / 23) : suave((c - 72) / 20);
+/** 0 = se ve el local entero, 1 = la cámara está en el mostrador. Son los mismos números con que hornear.py armó los cuadros. */
+export function cercania(cuadro: number): number {
+  return cuadro <= PARADAS[2] ? suave((cuadro - 72) / 20) : 1 - suave((cuadro - 256) / 24);
 }
 
 /** Dónde se dibuja una foto en la ventana. Si no llega hasta arriba, el hueco se completa estirando el fondo. */
 export function lugarDe(w: number, h: number, fw: number, fh: number, cerca: number): Lugar {
   const alto = (w * fh) / fw;
   const vertical = fh > fw;
-  // En una pantalla vertical baja se recorta piso, que sobra, para dejarle lugar al texto.
-  if (vertical) return { x: 0, y: Math.min(h - alto + alto * 0.055, Math.max(0, h - alto)), ancho: w, alto };
+  if (vertical) {
+    // El local (del 53% al 94% de la foto) va en el medio del lugar que deja el texto. La caja se apoya abajo.
+    const local = Math.min(h * (h < 600 ? 0.72 : 0.69), h - 8 - alto * 0.205) - alto * 0.735;
+    const caja = Math.min(h - alto + alto * 0.055, Math.max(0, h - alto));
+    return { x: 0, y: local + (caja - local) * entre(cerca, 0, 1), ancho: w, alto };
+  }
   const lejos: Lugar = { x: 0, y: alto > h ? (h - alto) * 0.64 : h - alto, ancho: w, alto };
   if (alto >= h) return lejos;
   const k = entre(cerca, 0, 1);
   return { x: 0, y: lejos.y * (1 - k), ancho: w + ((h * fw) / fh - w) * k, alto: alto + (h - alto) * k };
 }
 
-/** Qué cuadros de la toma se dibujan en una posición intermedia, y con cuánta opacidad cada uno. */
-export function mezclaDe(pos: number, toma: number, salto: number): [cuadro: number, opacidad: number][] {
-  const [desde, hasta] = TOMAS[toma].cuadros;
-  const p = entre(pos / salto, Math.ceil(desde / salto), Math.floor(hasta / salto));
+/** Qué cuadros se dibujan en una posición intermedia, y con cuánta opacidad cada uno. */
+export function mezclaDe(pos: number, salto: number): [cuadro: number, opacidad: number][] {
+  const p = pos / salto;
   const i = Math.floor(p);
   const f = p - i;
   return f < 0.01 ? [[i * salto, 1]] : [[i * salto, 1 - f], [(i + 1) * salto, f]];
@@ -80,25 +63,21 @@ export function ordenDeCarga(salto: number): number[] {
   return Array.from(vistos);
 }
 
-/** Cuadros de la toma que conviene tener decodificados: el actual primero, y más hacia donde va el scroll. */
-export function ventana(pos: number, toma: number, sentido: number, salto: number): number[] {
-  const [desde, hasta] = TOMAS[toma].cuadros;
+/** Cuadros que conviene tener decodificados: el actual primero, y más hacia donde va el scroll. */
+export function ventana(pos: number, sentido: number, salto: number): number[] {
   const centro = Math.round(pos / salto) * salto;
   const lista = [centro];
   for (let k = 1; k <= 10; k++) {
     lista.push(centro + k * salto * sentido);
     if (k <= 4) lista.push(centro - k * salto * sentido);
   }
-  return lista.filter((i) => i >= desde && i <= hasta);
+  return lista.filter((i) => i >= 0 && i < TOTAL_CUADROS);
 }
 
-/** Qué escena reemplaza a cuál, y cuánto avanzó el cambio. Entre abrir y vender, y entre vender y cerrar, dura solo un rato. */
+/** Qué escena reemplaza a cuál, y cuánto avanzó el cambio. El día del local es una sola toma, sin cambios. */
 export function cambioEn(t: number): [de: number, a: number, k: number] | null {
   const i = Math.min(Math.floor(t), MOMENTOS - 2);
-  if (t > PARADAS.length - 1) return [i, i + 1, t - i];
-  if (!i || i >= PARADAS.length - 1) return null;
-  const [desde, hasta] = [TOMAS[i].entre[0], TOMAS[i - 1].entre[1]];
-  return t > desde && t < hasta ? [i, i + 1, suave((t - desde) / (hasta - desde))] : null;
+  return t > PARADAS.length - 1 ? [i, i + 1, t - i] : null;
 }
 
 const esVertical = (w: number, h: number) => w / h < 1.2;
@@ -143,11 +122,11 @@ export const PIEZAS = DESPIECE.map((p) => p.nombre);
 /** Dónde va cada pieza con el local armado (0), separado (1) o en el medio. */
 export function piezasEn(w: number, h: number, arme: number): (Lugar & { nombre: string })[] {
   const vertical = esVertical(w, h);
-  const arriba = vertical ? h * 0.3 + 34 : 84; // En el celular, el primer nombre es más alto que su pieza.
-  const libre = h - 24 - arriba;
-  const s = Math.min(libre / ALTO_DESPIECE, (w * (vertical ? 0.55 : 0.4)) / ANCHO_DESPIECE);
+  const arriba = vertical ? 76 + Math.min(w * 0.115, h * 0.074) : 84; // En el celular, debajo del título.
+  const libre = h - (vertical ? 120 : 24) - arriba; // Y abajo, el texto de la pieza iluminada.
+  const s = Math.min(libre / ALTO_DESPIECE, (w * (vertical ? 0.9 : 0.4)) / ANCHO_DESPIECE);
   const aire = (libre - ALTO_DESPIECE * s) / (DESPIECE.length - 1); // Si sobra alto, las piezas se separan más.
-  const x = vertical ? w - ANCHO_DESPIECE * s - 6 : w * 0.51 - (ANCHO_DESPIECE * s) / 2;
+  const x = vertical ? (w - ANCHO_DESPIECE * s) / 2 : w * 0.51 - (ANCHO_DESPIECE * s) / 2;
   const techo = DESPIECE[DESPIECE.length - 1];
   const centrado = ((techo.baja * s + aire * (DESPIECE.length - 1)) / 2) * (1 - arme);
   return DESPIECE.map((p, i) => ({
