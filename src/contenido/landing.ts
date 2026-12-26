@@ -12,7 +12,7 @@ export interface Contenido {
   activar: string;
   aquietar: string;
   /** Los negocios de la calle, en el orden de la foto. */
-  calle: { titulo: string[]; bajada: string; abre: string; clientes: { nombre: string; linea: string; web?: string }[] };
+  calle: { titulo: string[]; bajada: string; abre: string; pantalla: string; clientes: { nombre: string; linea: string; web?: string }[] };
   /** Las habilidades, de la vereda al techo: una por pieza del local. */
   equipo: { titulo: string[]; bajada: string; habilidades: { nombre: string; linea: string }[] };
   rubro: { titulo: string[]; elegir: string; opciones: Record<Rubro, { nombre: string; linea: string; negocio: string; boton: string }> };
@@ -42,8 +42,9 @@ const es: Contenido = {
   aquietar: 'Ver sin animación',
   calle: {
     titulo: ['Ya abrieron.'],
-    bajada: 'Marcas y productos que funcionan con sistemas nuestros.',
+    bajada: 'Marcas y productos que funcionan con sistemas nuestros. Las pantallas tienen datos de ejemplo.',
     abre: 'se abre en otra pestaña',
+    pantalla: 'Pantalla del sistema de',
     clientes: [
       { nombre: 'Cloro Super', linea: 'Stock, caja y Mercado Pago' },
       { nombre: 'Drive Lubricentro', linea: 'Factura electrónica y contabilidad', web: WEB.drive },
@@ -93,8 +94,9 @@ const en: Contenido = {
   aquietar: 'View without animation',
   calle: {
     titulo: ['Already open.'],
-    bajada: 'Brands and products that run on our systems.',
+    bajada: 'Brands and products that run on our systems. The screens show sample data.',
     abre: 'opens in a new tab',
+    pantalla: 'System screen for',
     clientes: [
       { nombre: 'Cloro Super', linea: 'Stock, till and Mercado Pago' },
       { nombre: 'Drive Lubricentro', linea: 'Electronic invoicing and accounting', web: WEB.drive },

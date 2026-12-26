@@ -1,4 +1,4 @@
-import { CORTES, PARADAS, PIEZAS, cercania, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, ventana } from './recorrido';
+import { CORTES, PARADAS, PIEZAS, ajuste, cercania, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, ventana } from './recorrido';
 import type { Lugar } from './recorrido';
 
 /** Fotos nítidas de cada momento, en el orden del día. */
@@ -9,6 +9,9 @@ export const FONDO = { calle: '#EBA21C', piezas: '#D9E8E1' };
 
 /** La escena de la película, entre las fotos y las otras escenas. */
 export const PELICULA = 'pelicula';
+
+/** Sin mover la cámara. */
+const QUIETA = { k: 1, x: 0, y: 0 };
 
 /** Cuánto se recorrió la calle, cuánto se separaron las piezas y cuánta luz tiene cada una, de 0 a 1. */
 export interface Avance { paseo: number; arme: number; luces?: number[] }
@@ -106,7 +109,7 @@ export class Pelicula {
   }
 
   private decodificar() {
-    const cerca = () => posiciones(this.t, 14);
+    const cerca = () => posiciones(this.t, 0.14);
     const centros = cerca();
     this.listos.forEach((b, i) => {
       if (centros.every((c) => Math.abs(i - c) > 12 * this.salto)) {
@@ -172,8 +175,10 @@ export class Pelicula {
     }
     const cerca = cercania(pos);
     // Sobre un fondo opaco alcanza con poner el segundo cuadro encima con su opacidad.
-    dibujar.forEach(([i, o], k) => this.dibujar(this.listos.get(i)!, cerca, k ? o : 1));
-    return (falta < 1 && this.foto(FIJAS[m], dibujar.length ? 1 - falta : 1)) || dibujar.length > 0;
+    // Cada uno se lleva antes a la cámara de `pos`; va abajo el que queda más grande, que no deja huecos en el borde.
+    const capas = dibujar.map(([i, o]) => ({ i, o, a: ajuste(this.tam, i, pos) })).sort((p, q) => q.a.k - p.a.k);
+    capas.forEach(({ i, o, a }, n) => this.dibujar(this.listos.get(i)!, cerca, n ? o : 1, a));
+    return (falta < 1 && this.foto(FIJAS[m], capas.length ? 1 - falta : 1, ajuste(this.tam, PARADAS[m], pos))) || capas.length > 0;
   }
 
   private escena(nombre: string, pos: number): boolean {
@@ -211,15 +216,17 @@ export class Pelicula {
     ctx.globalAlpha = 1;
   }
 
-  private foto(nombre: string, opacidad = 1): boolean {
+  private foto(nombre: string, opacidad = 1, camara = QUIETA): boolean {
     const b = this.fijas.get(nombre);
-    if (b) this.dibujar(b, nombre === 'caja' ? 1 : 0, opacidad);
+    if (b) this.dibujar(b, nombre === 'caja' ? 1 : 0, opacidad, camara);
     return !!b;
   }
 
-  private dibujar(b: ImageBitmap, cerca: number, opacidad: number) {
+  private dibujar(b: ImageBitmap, cerca: number, opacidad: number, { k, x, y }: ReturnType<typeof ajuste>) {
     const { ctx, w, h } = this;
     const l: Lugar = lugarDe(w, this.piso, b.width, b.height, cerca);
+    ctx.save();
+    ctx.transform(k, 0, 0, k, l.x * (1 - k) + x * l.ancho, l.y * (1 - k) + y * l.ancho);
     ctx.globalAlpha = opacidad;
     if (l.y > 0) ctx.drawImage(b, 0, 0, b.width, 1, l.x, 0, l.ancho, l.y + 1);
     const abajo = l.y + l.alto;
@@ -233,7 +240,7 @@ export class Pelicula {
       ctx.restore();
     }
     ctx.drawImage(b, l.x, l.y, l.ancho, l.alto);
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   destruir() {
