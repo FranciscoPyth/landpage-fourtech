@@ -1,15 +1,18 @@
+import camara from './camara.json';
+
 /** Lógica de la película del local: qué cuadro va con cada momento del día y dónde se dibuja. */
 
 /** Cuadro en el que frena cada momento: cerrado, abierto, caja y noche con la persiana baja (baja en los últimos 40). */
 export const PARADAS = [0, 72, 176, 320];
 export const TOTAL_CUADROS = 321;
 /**
- * La cámara entra a la caja y se aleja en dos tomas cada vez. De `desde` a `hasta` una mancha de pintura pasa de la que
- * termina en `sale` a la que empieza en `entra`; los cuadros del medio (la unión) no se usan.
+ * La cámara entra a la caja y se aleja en dos tomas cada vez. En cada paso, de `desde` a `hasta` una mancha de pintura pasa
+ * de la que termina en el cuadro `sale` a la que va de `entra` a `llega`, donde la cámara frena (en `fin`). Los cuadros del
+ * medio (la unión) no se usan. La llegada a la caja es la misma toma que la salida, al revés: un zoom derecho.
  */
 export const CORTES = [
-  { desde: 108, sale: 124, entra: 132, hasta: 146 },
-  { desde: 196, sale: 208, entra: 224, hasta: 236 },
+  { desde: 0.34, hasta: 0.72, fin: 1, sale: 124, entra: 144, llega: 176 },
+  { desde: 0.18, hasta: 0.5, fin: 0.76, sale: 208, entra: 224, llega: 280 },
 ];
 /** Momentos de la página: los cuatro de la película, la calle de clientes, el local desarmado y el rubro. */
 export const MOMENTOS = 7;
@@ -25,28 +28,64 @@ const suave = (v: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** Cuadro de la película en el momento `t` (puede ser intermedio). Es una sola toma; el ritmo ya viene en los cuadros. */
-export function cuadroDe(t: number): number {
-  const p = entre(t, 0, PARADAS.length - 1);
-  const i = Math.min(Math.floor(p), PARADAS.length - 2);
-  return PARADAS[i] + (PARADAS[i + 1] - PARADAS[i]) * (p - i);
+/** Zoom (logaritmo) y corrimiento de cada cuadro con cámara, medidos por camara.py desde el primero de su tramo, en anchos de foto. */
+type Tam = keyof typeof camara;
+const tramoDe = (tam: Tam, cuadro: number) =>
+  Object.entries(camara[tam]).map(([desde, poses]) => ({ desde: Number(desde), poses })).find(({ desde, poses }) => cuadro >= desde && cuadro <= desde + poses.length - 1);
+
+function pose(tam: Tam, cuadro: number): number[] {
+  const { desde, poses } = tramoDe(tam, cuadro)!;
+  const i = Math.floor(cuadro - desde);
+  const f = cuadro - desde - i;
+  return poses[i].map((v, k) => (f ? v + (poses[i + 1][k] - v) * f : v));
+}
+
+/** Cómo mover el cuadro `de` para que se vea desde la cámara de la posición `a`: así dos cuadros vecinos se funden sin imagen doble. */
+export function ajuste(tam: Tam, de: number, a: number): { k: number; x: number; y: number } {
+  if (de === a || !tramoDe(tam, a) || tramoDe(tam, de)?.desde !== tramoDe(tam, a)?.desde) return { k: 1, x: 0, y: 0 };
+  const [p, q] = [pose(tam, de), pose(tam, a)];
+  const k = Math.exp(q[0] - p[0]);
+  return { k, x: q[1] - k * p[1], y: q[2] - k * p[2] };
+}
+
+/** Cuánto se ve moverse la cámara de un cuadro al siguiente: zoom y corrimiento del centro. */
+const PASO_CAMARA = Array.from({ length: TOTAL_CUADROS }, (_, i) => {
+  const { k, x, y } = ajuste('grande', i, i + 1);
+  return Math.hypot(0.35 * Math.log(k), k * 0.5 + x - 0.5, k * 0.28 + y - 0.28);
+});
+
+/** Cuánto recorrió la cámara del cuadro `a` a la posición `p`, de 0 a 1 (en `b`). */
+export function camino(a: number, b: number, p: number): number {
+  const hasta = (q: number) => PASO_CAMARA.slice(a, Math.ceil(q)).reduce((s, d, i) => s + d * Math.min(1, q - a - i), 0);
+  return hasta(p) / hasta(b);
+}
+
+/** Al revés: en qué posición la cámara lleva recorrida la parte `f`. El video trae su propio ritmo; así manda el de la página. */
+function alAndar(a: number, b: number, f: number): number {
+  if (f <= 0) return a;
+  if (f >= 1) return b;
+  let falta = f * PASO_CAMARA.slice(a, b).reduce((s, d) => s + d, 0);
+  let i = a;
+  while (i < b - 1 && falta > PASO_CAMARA[i]) falta -= PASO_CAMARA[i++];
+  return Math.min(b, i + falta / PASO_CAMARA[i]);
 }
 
 /**
- * Los cuadros que se ven en el momento `t`: uno solo, o el de afuera y el de adentro de la mancha. Cerca de la unión las
- * tomas frenan y arrancan suave. Con `margen` incluye también el de la toma que está por entrar o recién salió.
+ * Los cuadros que se ven en el momento `t`: uno solo, o el de afuera y el de adentro de la mancha. La toma que sale arranca
+ * suave y no afloja hasta quedar tapada; la que entra ya viene andando y frena de a poco. Con `margen` (en pasos) incluye
+ * también el de la toma que está por entrar o recién salió.
  */
 export function posiciones(t: number, margen = 0): number[] {
-  const pos = cuadroDe(t);
-  const c = CORTES.find(({ desde, hasta }) => pos > desde - margen && pos < hasta + margen);
-  if (!c) return [pos];
-  const largo = c.hasta - c.desde;
-  const u = entre((pos - c.desde) / largo, 0, 1);
-  const [antes, despues] = [c.sale - c.desde, c.hasta - c.entra];
-  return [
-    Math.min(pos, c.sale - antes * (1 - u) ** (largo / antes)),
-    Math.max(pos, c.entra + despues * u ** (largo / despues)),
-  ];
+  const p = entre(t, 0, PARADAS.length - 1);
+  const i = Math.min(Math.floor(p), PARADAS.length - 2);
+  const u = p - i;
+  const [de, a] = [PARADAS[i], PARADAS[i + 1]];
+  if (!i) return [de + (a - de) * u];
+  const { desde, hasta, fin, sale, entra, llega } = CORTES[i - 1];
+  const afuera = alAndar(de, sale, (u / hasta) ** 1.7);
+  const adentro = u > fin ? llega + ((a - llega) * (u - fin)) / (1 - fin) : alAndar(entra, llega, 1 - (1 - Math.max(0, u - desde) / (fin - desde)) ** 2.2);
+  if (u <= desde - margen) return [afuera];
+  return u >= hasta + margen ? [adentro] : [afuera, adentro];
 }
 
 /** 0 = se ve el local entero, 1 = la cámara está en el mostrador. Son los mismos números con que hornear.py armó los cuadros. */
@@ -103,9 +142,8 @@ export function ventana(pos: number, sentido: number, salto: number): number[] {
 export function cambioEn(t: number): [de: number, a: number, k: number] | null {
   const i = Math.min(Math.floor(t), MOMENTOS - 2);
   if (t > PARADAS.length - 1) return [i, i + 1, t - i];
-  const pos = cuadroDe(t);
-  const n = CORTES.findIndex(({ desde, hasta }) => pos > desde && pos < hasta);
-  return n < 0 ? null : [n + 1, n + 2, suave((pos - CORTES[n].desde) / (CORTES[n].hasta - CORTES[n].desde))];
+  const c = CORTES[i - 1];
+  return c && t - i > c.desde && t - i < c.hasta ? [i, i + 1, suave((t - i - c.desde) / (c.hasta - c.desde))] : null;
 }
 
 const esVertical = (w: number, h: number) => w / h < 1.2;

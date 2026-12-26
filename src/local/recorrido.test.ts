@@ -1,58 +1,75 @@
-import { CENTROS_CALLE, CORTES, MOMENTOS, PARADAS, PASEO_CALLE, PIEZAS, TOTAL_CUADROS, cambioEn, cercania, cuadroDe, frenoPara, linkDemo, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, seguir, ventana } from './recorrido';
-
-describe('cuadroDe', () => {
-  it('en cada momento del día cae justo en su foto', () => {
-    expect([0, 1, 2, 3].map(cuadroDe)).toEqual(PARADAS);
-    expect(cuadroDe(6)).toBe(TOTAL_CUADROS - 1);
-  });
-  it('la cámara va de la calle a la caja y vuelve de corrido: nunca saltea ni retrocede', () => {
-    for (let t = 0.01; t <= 3; t += 0.01) {
-      const paso = cuadroDe(t) - cuadroDe(t - 0.01);
-      expect(paso).toBeGreaterThan(0);
-      expect(paso).toBeLessThan(2.5);
-    }
-  });
-  it('la persiana baja al final, con la cámara ya quieta, y le queda un buen rato', () => {
-    expect(cuadroDe(2.7)).toBeLessThanOrEqual(PARADAS[3] - 40);
-    expect(cercania(PARADAS[3] - 40)).toBe(0);
-  });
-});
+import { CENTROS_CALLE, ajuste, camino, CORTES, MOMENTOS, PARADAS, PASEO_CALLE, PIEZAS, TOTAL_CUADROS, cambioEn, cercania, frenoPara, linkDemo, lugarCalle, lugarDe, mezclaDe, ordenDeCarga, piezasEn, posiciones, seguir, ventana } from './recorrido';
 
 describe('posiciones', () => {
-  it('sin mancha se ve un solo cuadro', () => {
-    for (const t of [0, 0.5, 1, 2, 3, 5]) expect(posiciones(t)).toEqual([cuadroDe(t)]);
+  const PASO = 0.002;
+  /** Cuánto avanza cada toma del corte `i` en cada paso, mientras se la ve: [la que sale, la que entra]. */
+  const velocidades = (i: number) => {
+    const { desde, hasta, fin, sale, entra, llega } = CORTES[i];
+    const [salen, entran]: number[][] = [[], []];
+    for (let u = PASO; u < fin; u += PASO) {
+      const antes = posiciones(1 + i + u - PASO, 1);
+      const ahora = posiciones(1 + i + u, 1);
+      if (u < hasta) salen.push(camino(PARADAS[1 + i], sale, ahora[0]) - camino(PARADAS[1 + i], sale, antes[0]));
+      if (u > desde + PASO) entran.push(camino(entra, llega, ahora[1]) - camino(entra, llega, antes[1]));
+    }
+    return [salen, entran];
+  };
+
+  it('en cada momento del día cae justo en su foto, y hasta abrir va de corrido', () => {
+    expect([0, 1, 2, 3, 6].map((t) => posiciones(t))).toEqual([...PARADAS, TOTAL_CUADROS - 1].map((p) => [p]));
+    expect(posiciones(0.5)).toEqual([36]);
   });
   it('con la mancha, afuera sigue la toma que sale y adentro ya va la que entra; la unión entre las dos no se ve nunca', () => {
     for (let t = 0; t <= 3; t += 0.005) {
       const p = posiciones(t);
       expect(p).toHaveLength(cambioEn(t) ? 2 : 1);
-      p.forEach((x) => CORTES.forEach(({ sale, entra }) => expect(x > sale && x < entra).toBe(false)));
+      p.forEach((x) => CORTES.forEach(({ sale, entra }) => expect(x > sale + 1e-6 && x < entra - 1e-6).toBe(false)));
     }
   });
-  it('la cámara no pega saltos: cada toma se mueve de corrido y para el mismo lado', () => {
-    for (const { desde, hasta } of CORTES) {
-      const t = (q: number) => 1 + (q <= 176 ? (q - 72) / 104 : 1 + (q - 176) / 144);
-      let [afuera, adentro] = posiciones(t(desde + 0.01));
-      expect(afuera).toBeCloseTo(desde, 0);
-      for (let q = desde + 0.5; q < hasta; q += 0.5) {
-        const [a, b] = posiciones(t(q));
-        for (const paso of [a - afuera, b - adentro]) {
-          expect(paso).toBeGreaterThanOrEqual(0);
-          expect(paso).toBeLessThan(0.55);
-        }
-        [afuera, adentro] = [a, b];
-      }
-      expect(adentro).toBeCloseTo(hasta, 0);
+  it('la cámara arranca y frena parejo: no pega tirones, no se clava ni vuelve para atrás', () => {
+    for (const i of [0, 1]) for (const k of [0, 1]) {
+      const v = velocidades(i)[k];
+      const tope = Math.max(...v);
+      v.forEach((x) => expect(x).toBeGreaterThanOrEqual(-1e-9));
+      for (let j = 1; j < v.length; j++) expect(Math.abs(v[j] - v[j - 1])).toBeLessThan(tope * 0.06);
+      // La que sale nunca afloja antes de quedar tapada; la que entra solo va frenando.
+      for (let j = 1; j < v.length; j++) expect((v[j] - v[j - 1]) * (k ? -1 : 1)).toBeGreaterThan(-tope * 0.01);
     }
+  });
+  it('al entrar siempre se acerca y al salir siempre se aleja, también del otro lado de la mancha', () => {
+    for (const tam of ['grande', 'chico'] as const) CORTES.forEach(({ sale, entra, llega }, i) => {
+      for (const [a, b] of [[PARADAS[1 + i], sale], [entra, llega]]) for (let c = a; c < b; c++) {
+        expect((ajuste(tam, c, c + 1).k - 1) * (i ? -1 : 1)).toBeGreaterThan(-0.0005);
+      }
+    });
+  });
+  it('la persiana baja al final, con la cámara ya quieta, y le queda un buen rato', () => {
+    expect(posiciones(2.76)[0]).toBeCloseTo(PARADAS[3] - 40, 3);
+    expect(cercania(PARADAS[3] - 40)).toBe(0);
   });
   it('con margen avisa antes qué cuadros de la otra toma van a hacer falta', () => {
-    const { desde, sale, entra, hasta } = CORTES[0];
-    const t = (q: number) => 1 + (q - 72) / 104;
-    expect(posiciones(t(desde - 5), 12).map(Math.round)).toEqual([desde - 5, entra]);
-    expect(posiciones(t(hasta + 5), 12).map(Math.round)).toEqual([sale, hasta + 5]);
+    const { desde, hasta, entra, sale } = CORTES[0];
+    expect(posiciones(1 + desde - 0.05, 0.1)[1]).toBeCloseTo(entra);
+    expect(posiciones(1 + hasta + 0.05, 0.1)[0]).toBeCloseTo(sale);
   });
   it('las puntas de cada toma existen aunque se bajen menos cuadros', () => {
-    CORTES.forEach(({ sale, entra }) => expect([sale % 4, entra % 4]).toEqual([0, 0]));
+    CORTES.forEach(({ sale, entra, llega }) => expect([sale % 4, entra % 4, llega % 4]).toEqual([0, 0, 0]));
+  });
+});
+
+describe('ajuste', () => {
+  it('lleva dos cuadros vecinos al mismo lugar: el mismo punto del local no se ve doble', () => {
+    for (const tam of ['grande', 'chico'] as const) for (const p of [80.4, 110.5, 150.3, 200.7, 240.5, 265.25]) for (const salto of [1, 2]) {
+      const i = Math.floor(p / salto) * salto;
+      const [a, b, paso] = [ajuste(tam, i, p), ajuste(tam, i + salto, p), ajuste(tam, i, i + salto)];
+      const enElOtro = { x: paso.k * 0.8 + paso.x, y: paso.k * 0.3 + paso.y };
+      expect(b.k * enElOtro.x + b.x).toBeCloseTo(a.k * 0.8 + a.x, 6);
+      expect(b.k * enElOtro.y + b.y).toBeCloseTo(a.k * 0.3 + a.y, 6);
+    }
+  });
+  it('sin cámara, o de una toma a la otra, no mueve nada', () => {
+    const quieto = { k: 1, x: 0, y: 0 };
+    expect([ajuste('grande', 30, 31), ajuste('grande', 124, 144), ajuste('chico', 300, 301), ajuste('chico', 176, 176)]).toEqual([quieto, quieto, quieto, quieto]);
   });
 });
 
@@ -118,7 +135,7 @@ describe('mezclaDe', () => {
   });
   it('salteando cuadros nunca pide uno que no existe', () => {
     for (const salto of [1, 2, 4]) for (let t = 0; t <= 3; t += 0.01) {
-      mezclaDe(cuadroDe(t), salto).forEach(([i]) => {
+      mezclaDe(posiciones(t)[0], salto).forEach(([i]) => {
         expect(i % salto).toBe(0);
         expect(i).toBeLessThan(TOTAL_CUADROS);
       });
@@ -173,7 +190,7 @@ describe('cambioEn', () => {
     }
   });
   it('mientras abre, frenado en cada momento y mientras baja la persiana no hay mancha', () => {
-    for (const t of [0, 0.5, 1, 1.2, 2, 2.1, 2.7, 3]) expect(cambioEn(t)).toBeNull();
+    for (const t of [0, 0.5, 1, 1.2, 1.8, 2, 2.1, 2.7, 3]) expect(cambioEn(t)).toBeNull();
   });
   it('después de la noche, cada paso va de una escena a la siguiente', () => {
     expect(cambioEn(3.25)).toEqual([3, 4, 0.25]);
