@@ -109,6 +109,12 @@ export function lugarDe(w: number, h: number, fw: number, fh: number, cerca: num
   return { x: 0, y: lejos.y * (1 - k), ancho: w + ((h * fw) / fh - w) * k, alto: alto + (h - alto) * k };
 }
 
+/** Dónde va el video de un rubro sobre su foto, en anchos de foto. Es el recorte de preparar.py: (1326, 720) de 868 x 630 en la grande. */
+export function lugarVideo({ x, y, ancho, alto }: Lugar): Lugar {
+  const [dx, dy, w, h] = alto > ancho ? [0.25647, 1.25763, 0.5542, 0.40224] : [0.51797, 0.28125, 0.33906, 0.24609];
+  return { x: x + dx * ancho, y: y + dy * ancho, ancho: w * ancho, alto: h * ancho };
+}
+
 /** Qué cuadros se dibujan en una posición intermedia, y con cuánta opacidad cada uno. */
 export function mezclaDe(pos: number, salto: number): [cuadro: number, opacidad: number][] {
   const p = pos / salto;
@@ -207,20 +213,20 @@ export function piezasEn(w: number, h: number, arme: number): (Lugar & { nombre:
 /**
  * Dónde termina la película al soltar el scroll. Cada tramo es un momento: si llega a uno, se queda ahí (los que
  * se recorren, como la calle, frenan donde la persona frenó). Si salió del momento en el que estaba quieta
- * (`desde`), aunque sea por una muesca de la rueda, va al próximo según la dirección. Con el dedo, el envión puede
- * pasarse de un freno entero: ahí va al más cercano.
+ * (`desde`), aunque sea apenas, va al próximo según la dirección. Es para la barra de scroll: los gestos van de a un freno.
  */
-export function frenoPara(valor: number, sentido: number, desde: number, tramos: [number, number][], pausa: number, dedo = false): number {
+export function frenoPara(valor: number, sentido: number, desde: number, tramos: [number, number][], pausa: number): number {
   const cerca = tramos.find(([a, b]) => valor >= a - pausa && valor <= b + pausa);
   const borde = cerca?.[sentido < 0 ? 0 : 1] ?? 0;
   const salio = (valor - borde) * sentido > 0 && Math.abs(desde - borde) < pausa;
   if (cerca && !salio) return entre(valor, cerca[0], cerca[1]);
-  const bordes = tramos.flat();
-  if (dedo && bordes.some((b) => (b - desde) * sentido > pausa && (valor - b) * sentido > 0)) {
-    return bordes.reduce((a, b) => (Math.abs(b - valor) < Math.abs(a - valor) ? b : a));
-  }
   if (sentido < 0) return [...tramos].reverse().find(([, b]) => b < valor)?.[1] ?? tramos[0][0];
   return tramos.find(([a]) => a > valor)?.[0] ?? tramos[tramos.length - 1][1];
+}
+
+/** El freno que sigue para ese lado, o nada si ya está en la punta. El scroll cae en píxeles enteros: por eso el margen. */
+export function proximoFreno(pos: number, sentido: number, frenos: [number, number][]): number | undefined {
+  return sentido < 0 ? [...frenos].reverse().find(([, b]) => b < pos - 0.02)?.[1] : frenos.find(([a]) => a > pos + 0.02)?.[0];
 }
 
 /** Pantallas por segundo que avanza la película. */
